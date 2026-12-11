@@ -6,7 +6,7 @@ import * as maplibregl from 'maplibre-gl'
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Dossier } from '@/lib/demo-data'
-import { filterUrl, publicCoordinates, type Filters } from '@/lib/observatory'
+import { filterUrl, parseBbox, publicCoordinates, type Filters } from '@/lib/observatory'
 import { ViewHeading } from '@/components/observatory-views'
 
 type FeatureCollection = { type: 'FeatureCollection'; features: { type: 'Feature'; properties: { slug: string }; geometry: { type: 'Point'; coordinates: [number, number] } }[] }
@@ -25,8 +25,8 @@ export function IncidentMap({ allItems, visibleItems, filters }: { allItems: Dos
    return
   }
   mapRef.current = map; map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
-  const initial = new URLSearchParams(window.location.search).get('bbox')?.split(',').map(Number)
-  if (initial?.length === 4 && initial.every(Number.isFinite)) map.fitBounds([[initial[0], initial[1]],[initial[2], initial[3]]], { duration: 0, padding: 0 })
+  const initial = parseBbox(new URLSearchParams(window.location.search).get('bbox') ?? '')
+  if (initial) map.fitBounds([[initial[0], initial[1]],[initial[2], initial[3]]], { duration: 0, padding: 0 })
   const updateBounds = () => { const b = map.getBounds(); const bbox = [b.getWest(),b.getSouth(),b.getEast(),b.getNorth()].map(n => n.toFixed(4)).join(','); const params = new URLSearchParams(window.location.search); if (params.get('bbox') !== bbox) { params.set('bbox', bbox); router.replace(`/map?${params.toString()}`, { scroll: false }) } }
   map.on('load', () => {
    map.addSource('incidents', { type: 'geojson', data: geojson(allItems), cluster: true, clusterMaxZoom: 12, clusterRadius: 45 })

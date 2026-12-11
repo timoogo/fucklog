@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Dossier } from '@/lib/demo-data'
-import { filterDossiers, filterUrl, groupBy, parseFilters, publicCoordinates, publicDossier, type Filters } from '@/lib/observatory'
+import { filterDossiers, filterUrl, groupBy, monthRange, parseBbox, parseFilters, publicCoordinates, publicDossier, type Filters } from '@/lib/observatory'
 
 function dossier(overrides: Partial<Dossier> = {}, geography: Partial<Dossier['geography']> = {}): Dossier {
   return {
@@ -22,6 +22,29 @@ describe('parseFilters', () => {
     expect(filters.statut).toBe('')
     expect(filters.lieu).toBe('')
     expect(filters).not.toHaveProperty('inconnu')
+  })
+})
+
+describe('parseBbox', () => {
+  it('returns west, south, east, north as numbers', () => {
+    expect(parseBbox('-1.5,43.2,7.25,49')).toEqual([-1.5, 43.2, 7.25, 49])
+  })
+
+  it.each(['', '1,2,3', '1,2,3,4,5', '1,2,abc,4', '1,2,Infinity,4'])('rejects %j', bbox => {
+    expect(parseBbox(bbox)).toBeNull()
+  })
+})
+
+describe('monthRange', () => {
+  it('covers the whole month, including leap-year February', () => {
+    expect(monthRange('2028-02', noFilters)).toEqual({ debut: '2028-02-01', fin: '2028-02-29' })
+    expect(monthRange('2026-02', noFilters)).toEqual({ debut: '2026-02-01', fin: '2026-02-28' })
+    expect(monthRange('2026-12', noFilters)).toEqual({ debut: '2026-12-01', fin: '2026-12-31' })
+  })
+
+  it('narrows the month to the active date filters', () => {
+    expect(monthRange('2026-11', { ...noFilters, debut: '2026-11-10', fin: '2026-11-20' })).toEqual({ debut: '2026-11-10', fin: '2026-11-20' })
+    expect(monthRange('2026-11', { ...noFilters, debut: '2026-10-01', fin: '2026-12-31' })).toEqual({ debut: '2026-11-01', fin: '2026-11-30' })
   })
 })
 

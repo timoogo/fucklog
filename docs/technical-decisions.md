@@ -33,3 +33,12 @@ Journal des décisions d'infrastructure. Chaque entrée indique le contexte, la 
 - `ajv-formats@3.0.1` : normalisation des métadonnées par pnpm 11 (déclaration du peer optionnel `ajv`, même résolution `ajv@8.20.0`).
 
 Aucune autre version de paquet n'a changé : l'ensemble des clés `packages` est identique avant et après, à `cn` et `node` près.
+
+## TIM-160 — TypeScript strict
+
+- `strict` était déjà actif. Ajout de `noUncheckedIndexedAccess`, `noImplicitOverride` et `noFallthroughCasesInSwitch`.
+- `typescript.ignoreBuildErrors` supprimé de `next.config.mjs` : `next build` échoue désormais sur toute erreur de type.
+- Les 9 erreurs révélées par `noUncheckedIndexedAccess` venaient de deux logiques de parsing par index :
+  - le parsing de `bbox`, dupliqué dans `filterDossiers` et `IncidentMap`, est factorisé dans `parseBbox()` (`lib/observatory.ts`), qui renvoie un tuple typé ou `null` ;
+  - le calcul de la plage d'un mois, déplacé de `components/data-explorer.tsx` vers `monthRange()` dans `lib/observatory.ts` pour être testable.
+- Comportement inchangé pour toutes les entrées existantes : les tests de caractérisation, écrits avant le refactoring, passent avant et après.

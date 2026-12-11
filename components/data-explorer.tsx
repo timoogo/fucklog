@@ -5,11 +5,10 @@ import { useRouter } from 'next/navigation'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
 import { formatDate, type Dossier } from '@/lib/demo-data'
-import { filterUrl, groupBy, type Filters } from '@/lib/observatory'
+import { filterUrl, groupBy, monthRange, type Filters } from '@/lib/observatory'
 import { Methodology, ViewHeading } from '@/components/observatory-views'
 
 const monthLabel = (month: string) => new Intl.DateTimeFormat('fr-FR', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T00:00:00Z`))
-function monthRange(month: string, filters: Filters) { const [year, m] = month.split('-').map(Number); const start = `${month}-01`; const end = `${month}-${String(new Date(Date.UTC(year, m, 0)).getUTCDate()).padStart(2, '0')}`; return { debut: filters.debut && filters.debut > start ? filters.debut : start, fin: filters.fin && filters.fin < end ? filters.fin : end } }
 function Breakdown({ title, items, filters, field, select }: { title: string; items: Dossier[]; filters: Filters; field: 'organisation' | 'categorie' | 'statut' | 'lieu'; select: (d: Dossier) => string }) {
  const groups = groupBy(items, select); const max = Math.max(1, ...groups.map(g => g.count))
  return <section className="breakdown"><div className="breakdown-head"><h3>{title}</h3><span>DOSSIERS ↗</span></div>{groups.length ? groups.map(g => <Link className="breakdown-row" key={g.name} href={filterUrl('/data', filters, { [field]: g.name })}><span>{g.name}</span><span className="bar-track"><span style={{ width: `${g.count / max * 100}%` }}/></span><strong>{g.count}</strong></Link>) : <p className="no-data">Aucune donnée pour cette sélection.</p>}</section>
