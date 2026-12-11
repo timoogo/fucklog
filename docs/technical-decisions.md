@@ -68,3 +68,29 @@ Aucune autre version de paquet n'a changé : l'ensemble des clés `packages` est
 ESLint 10 ne figure pas dans les plages de peers de `eslint-plugin-react`, `eslint-plugin-import` et `eslint-plugin-jsx-a11y`, embarqués par `eslint-config-next` 16.4.6 (qui demande `eslint >=9`). Le choix se porte donc sur ESLint `^9.39.5`. `pnpm peers check` ne signale aucun problème.
 
 **Risque résiduel** : la branche 9 d'ESLint est marquée comme n'étant plus maintenue. Il faudra passer à ESLint 10 dès que les plugins de `eslint-config-next` le supporteront. Dependabot ouvrira la PR correspondante.
+
+## TIM-160 — Tests E2E et accessibilité
+
+- Playwright lance le **build de production** (`next build && next start`) sur le port 3217, modifiable avec `E2E_PORT`. `reuseExistingServer: false` : en local, une autre application Next occupait le port 3100 et était testée silencieusement à la place de FuckLog. Aucun retry, pour ne pas masquer d'instabilité.
+- `e2e/accessibility.spec.ts` : scan axe-core de chaque route avec les tags WCAG 2.0, 2.1 et 2.2 A/AA. Un scan automatique ne vaut pas certification WCAG.
+- `e2e/keyboard.spec.ts` couvre ce qu'axe ne vérifie pas : focus visible sur chaque arrêt de tabulation, parcours de la carte au clavier avec retour du focus, alternative textuelle au graphique, état de tri annoncé, compteurs nommés.
+
+### Corrections d'accessibilité (sémantiques, sans changement visuel)
+
+Relevées par les résultats « à vérifier » d'axe et par la revue manuelle, puis corrigées après des tests en échec :
+
+| Problème | Critère WCAG | Correction |
+|---|---|---|
+| `aria-label` sur un `div` sans rôle : la carte n'était pas annoncée | 4.1.2 | `role="region"` sur le conteneur de la carte |
+| Compteurs de réactions annoncés comme de simples nombres (`aria-label` interdit sur un `span` générique) | 1.1.1, 4.1.2 | `role="img"` sur les deux compteurs de `DossierCard` |
+| Fermer l'aperçu de la carte supprimait le bouton focalisé : focus perdu | 2.4.3 | le focus revient sur l'entrée de liste correspondante |
+| État de tri du tableau non exposé | 1.3.1, 4.1.2 | `aria-sort` sur l'en-tête de la colonne triée |
+
+Aucun sélecteur CSS ne cible ces attributs : le rendu visuel est identique.
+
+### Vérifications manuelles sans correction nécessaire
+
+- Contraste des libellés d'axes du graphique, qu'axe ne peut pas calculer en SVG : `#666` sur `#f1efe6` = 4,98:1 en 12px, conforme AA.
+- `prefers-reduced-motion` : le défilement fluide est désactivé en CSS, et MapLibre désactive nativement ses animations non essentielles (`flyTo`, `easeTo`).
+- Carte : toute la sélection visible est disponible sous forme de liste de boutons, et les dossiers non localisables sous forme de liens. Les clusters et les points ne sont utilisables qu'à la souris, mais la liste couvre la même information.
+- Graphique : les liens mensuels (`.month-links`) en donnent l'équivalent textuel, utilisable au clavier.
