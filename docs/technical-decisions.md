@@ -1,0 +1,35 @@
+# Décisions techniques
+
+Journal des décisions d'infrastructure. Chaque entrée indique le contexte, la décision et ses conséquences.
+
+## TIM-160 — Versions de Node et pnpm
+
+**Contexte.** `packageManager` déclarait `pnpm@12.3.4` alors que l'installation et le build validés utilisaient pnpm 11.21.0. `pnpm-workspace.yaml` contenait `pmOnFail: ignore`, qui faisait ignorer silencieusement cet écart. Aucune version de Node n'était déclarée (Node 26 en local).
+
+**Décision.**
+
+- `packageManager: pnpm@11.21.0`, `engines.pnpm: 11.21.0`.
+- Node **24.24.0** (LTS), version exacte, déclarée à trois endroits qui doivent rester identiques :
+  - `devEngines.runtime` (`onFail: download`) : pnpm télécharge ce Node dans `node_modules/.bin/node` et l'utilise pour tous les scripts `pnpm run` / `pnpm exec`, quelle que soit la version de Node installée sur la machine ;
+  - `engines.node` : contrôlé à l'installation grâce à `engineStrict: true` ;
+  - `.nvmrc` : lu par `actions/setup-node` en CI et par les gestionnaires de versions locaux.
+- Suppression de `pmOnFail: ignore`. Avec le comportement par défaut de pnpm 11, une version de pnpm différente de `packageManager` bascule automatiquement sur la version déclarée.
+
+**Vérifications effectuées.**
+
+- `engines.node` différent du runtime → `ERR_PNPM_UNSUPPORTED_ENGINE`, l'installation échoue.
+- `packageManager` modifié → pnpm s'exécute dans la version déclarée.
+- `pnpm exec node -v` et le `node` résolu par les scripts → `v24.24.0` (Node 26 installé globalement).
+
+## TIM-160 — Dépendances
+
+- Suppression de `cn` : aucun import. `lib/utils.ts` définit sa propre fonction `cn` (clsx + tailwind-merge).
+- `shadcn` déplacé en `devDependencies` (CLI de génération de composants, jamais importé à l'exécution), plage `^4.11.0` conservée.
+
+**Diff de `pnpm-lock.yaml`** (environ 160 lignes), entièrement expliqué :
+
+- importers : suppression de `cn`, `shadcn` déplacé de `dependencies` vers `devDependencies` (toujours résolu en 4.19.0), ajout de `node: runtime:24.24.0` ;
+- packages : suppression de `cn@0.5.2`, ajout de `node@runtime:24.24.0` (archives officielles nodejs.org par plateforme, avec intégrité) ;
+- `ajv-formats@3.0.1` : normalisation des métadonnées par pnpm 11 (déclaration du peer optionnel `ajv`, même résolution `ajv@8.20.0`).
+
+Aucune autre version de paquet n'a changé : l'ensemble des clés `packages` est identique avant et après, à `cn` et `node` près.
