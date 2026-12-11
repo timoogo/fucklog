@@ -106,3 +106,48 @@ Aucun sélecteur CSS ne cible ces attributs : le rendu visuel est identique.
 - Pas de `.gitleaks.toml` : il ne ferait que répéter les règles par défaut. On l'ajoutera si une allowlist devient nécessaire.
 - Dependabot : mises à jour hebdomadaires npm et GitHub Actions, regroupées. Il ouvre des PR uniquement : aucune fusion automatique n'est configurée.
 - Workflow validé avec `actionlint` (shellcheck inclus).
+
+## TIM-161 — Garde-fous de `main` sans protection serveur
+
+**Contexte.** Le dépôt `timoogo/fucklog` est privé, sur un compte GitHub Free. Les rulesets et la protection de branche classique y sont indisponibles : `GET /repos/timoogo/fucklog/rulesets` et `GET /repos/timoogo/fucklog/branches/main/protection` répondent HTTP 403 « Upgrade to GitHub Pro or make this repository public to enable this feature ». Le dépôt doit rester privé.
+
+**Décision (option retenue : garde-fous partiels sur Free).**
+
+| Exigence initiale | Mise en œuvre | Vraiment imposée par GitHub ? |
+|---|---|---|
+| Squash merge privilégié | Squash seul mode de fusion autorisé (merge commit et rebase désactivés) | Oui, pour les fusions de PR |
+| Aucun merge automatique | `allow_auto_merge: false` | Oui |
+| Suppression des branches fusionnées | `delete_branch_on_merge: true` | Oui |
+| PR obligatoire pour modifier `main` | Hook `pre-push` local et détection CI | **Non** |
+| Interdiction des force push sur `main` | Hook `pre-push` local et détection CI (`github.event.forced`) | **Non** |
+| Interdiction de supprimer `main` | Hook `pre-push` local | **Non** |
+| Six checks obligatoires avant fusion | Les checks tournent sur chaque PR, mais rien n'empêche de fusionner s'ils sont rouges | **Non** |
+| Branche à jour avant fusion | Non imposable | **Non** |
+| Résolution des conversations | Non imposable | **Non** |
+
+**Hook `.githooks/pre-push`** (versionné, activé par `git config core.hooksPath .githooks`). Il refuse tout push dont la référence distante est `refs/heads/main` et distingue push direct, force push et suppression. Testé sur un dépôt distant jetable :
+
+| Cas | Résultat |
+|---|---|
+| Push d'une branche de travail | Autorisé |
+| Push direct vers `main` (en avance rapide, ou d'une branche via `feat/x:main`) | Refusé |
+| Force push vers `main` | Refusé |
+| Suppression de `main` | Refusé |
+| `--no-verify` | Contourné (limite inhérente aux hooks) |
+
+**Détection CI** : une étape du job Security existant (pas de septième job). Elle s'exécute uniquement sur un push vers `main` et lance `.github/scripts/check-main-push.sh`. Ce script échoue si le push est forcé, ou si l'un des commits poussés n'est pas le `merge_commit_sha` d'une PR fusionnée (API `commits/{sha}/pulls`, permission `pull-requests: read` déjà accordée). Il a été testé sur les deux cas :
+- le commit initial `71c8f68`, poussé directement, est détecté ;
+- un commit de squash d'une PR fusionnée (dépôt public `actions/checkout`) passe.
+
+**Limites.** Ces garde-fous ne constituent **pas** une protection serveur :
+
+- le hook est local, facultatif tant qu'il n'est pas installé, et contournable (`--no-verify`, édition via l'interface web de GitHub) ;
+- la détection CI intervient après coup : le commit fautif est déjà sur `main` et rien n'est annulé ;
+- rien n'empêche de fusionner une PR dont les checks échouent, qui n'est pas à jour ou dont des conversations restent ouvertes : c'est à vérifier manuellement avant chaque fusion.
+
+**Pour une protection réelle** : passer à GitHub Pro (ou rendre le dépôt public, ce qui est exclu). La configuration cible est alors un ruleset sur `main` :
+- PR obligatoire avec 0 approbation requise (projet solo) ;
+- résolution des conversations obligatoire ;
+- les six checks obligatoires, branche à jour exigée ;
+- force push et suppression bloqués ;
+- aucun contournement autorisé.

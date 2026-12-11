@@ -4,6 +4,13 @@ FuckLog est un observatoire citoyen de dossiers (données de démonstration fict
 
 L'accessibilité est une exigence fondamentale du produit, pas une fonctionnalité secondaire.
 
+## Après chaque nouveau clone
+
+```sh
+git config core.hooksPath .githooks   # active le hook pre-push versionné
+pnpm install --frozen-lockfile
+```
+
 ## Commandes
 
 | Commande | Rôle |
@@ -72,6 +79,25 @@ Contrôles :
 - Chaque commit laisse le projet dans un état où lint, typecheck et tests passent.
 - **Aucun push, aucune création de PR, aucun merge, aucun déploiement sans validation explicite du propriétaire.** Aucune fusion automatique (y compris pour Dependabot).
 - Ne jamais réécrire un historique déjà poussé.
+- Les PR sont fusionnées en **squash** (seul mode autorisé sur le dépôt) ; la branche est supprimée automatiquement après fusion.
+
+### Garde-fous de `main` : ce n'est PAS une protection serveur
+
+Le dépôt est privé sur GitHub Free : ni les rulesets ni la protection de branche ne sont disponibles (l'API répond HTTP 403). **GitHub n'empêche donc techniquement aucun push direct, force push ou suppression de `main`.** Les seuls garde-fous en place sont :
+
+| Garde-fou | Nature | Limites |
+|---|---|---|
+| Réglages du dépôt : squash seul, fusion automatique désactivée, suppression des branches fusionnées | Configuration des fusions de PR | Sans effet sur les push directs |
+| Hook `.githooks/pre-push` : refuse les push, force push et suppressions vers `main` | Préventif, **côté client uniquement** | Inactif tant que `git config core.hooksPath .githooks` n'a pas été lancé ; contourné par `git push --no-verify` ; n'existe pas pour les éditions faites dans l'interface web de GitHub |
+| Étape « Detect direct or forced pushes to main » du job Security | **Détection a posteriori** | Le commit est déjà sur `main` quand le job échoue ; rien n'est bloqué ni annulé |
+| Ces règles écrites | Convention | Repose sur la discipline |
+
+Conséquences pour Claude :
+
+- Ne jamais présenter ces garde-fous comme une protection.
+- Ne jamais utiliser `--no-verify` ni désactiver le hook.
+- Si le job Security signale un push direct, le signaler immédiatement au propriétaire.
+- Une vraie protection serveur exige GitHub Pro ou un dépôt public (voir `docs/technical-decisions.md`, TIM-161).
 
 ## CI
 
