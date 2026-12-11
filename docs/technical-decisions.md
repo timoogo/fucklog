@@ -48,3 +48,23 @@ Aucune autre version de paquet n'a changé : l'ensemble des clés `packages` est
 - ESLint 10 en flat config (`eslint.config.mjs`) : `eslint-config-next` (core-web-vitals et typescript) et toutes les règles recommandées de `eslint-plugin-jsx-a11y` (Next n'en active que quelques-unes). Next 16 ne fournit plus `next lint` : le script `lint` appelle le CLI ESLint avec `--max-warnings 0`.
 - `react/jsx-no-comment-textnodes` : les libellés visibles `// ERREUR`, `// ERREUR 404` et `// PAS ENCORE OUVERT` sont écrits `{'// …'}`. Le texte rendu est identique.
 - `react-hooks/set-state-in-effect` dans `IncidentMap` : exception ligne par ligne justifiée. Le constructeur MapLibre lève une exception de façon synchrone quand WebGL est indisponible ; l'effet reporte alors l'état d'un système externe, ce qui est l'usage prévu des effets. Restructurer le composant (ref callback ou détection WebGL via `useSyncExternalStore`) modifierait la sémantique de détection d'erreur : ce choix est laissé à un ticket dédié.
+
+## TIM-160 — Correctifs de sécurité des dépendances
+
+`pnpm audit --audit-level=high` échouait **dès le lockfile d'origine** (commit `71c8f68`) : 1 critique et 4 élevées, toutes dans des outils de développement.
+
+| Avis | Paquet | Chemin | Correction |
+|---|---|---|---|
+| GHSA-ghv9-86vm-4v8m (critique), GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f | `cross-spawn` 7.0.6 | eslint, shadcn | 7.1.2, dans la plage `^7.0.x` des dépendants |
+| GHSA-27r3-jxmh-p828 | `body-parser` 2.2.2 | shadcn → `@modelcontextprotocol/sdk` → express | n'est plus tiré par shadcn 4.24.1 |
+| GHSA-mrhx-c7xc-m3w5 | `zod` 3.25.76 | shadcn, eslint-plugin-react-hooks | 4.6.7. Aucune 3.x n'est corrigée et shadcn 4.19.0 imposait `zod ^3.24.1` |
+
+- La résolution de `shadcn` passe de 4.19.0 à 4.24.1, **dans la plage déclarée `^4.11.0`**, inchangée. shadcn 4.24.1 dépend de `zod ^4.2.0`. C'est un CLI de développement, jamais importé par l'application.
+- Résultat : `pnpm audit` → aucune vulnérabilité connue, tous niveaux confondus.
+- Aucun `overrides` ni aucune exclusion d'avis : les corrections passent uniquement par les plages semver déjà déclarées.
+
+## TIM-160 — ESLint 9 plutôt que 10
+
+ESLint 10 ne figure pas dans les plages de peers de `eslint-plugin-react`, `eslint-plugin-import` et `eslint-plugin-jsx-a11y`, embarqués par `eslint-config-next` 16.4.6 (qui demande `eslint >=9`). Le choix se porte donc sur ESLint `^9.39.5`. `pnpm peers check` ne signale aucun problème.
+
+**Risque résiduel** : la branche 9 d'ESLint est marquée comme n'étant plus maintenue. Il faudra passer à ESLint 10 dès que les plugins de `eslint-config-next` le supporteront. Dependabot ouvrira la PR correspondante.
