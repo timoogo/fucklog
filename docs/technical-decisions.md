@@ -42,3 +42,9 @@ Aucune autre version de paquet n'a changé : l'ensemble des clés `packages` est
   - le parsing de `bbox`, dupliqué dans `filterDossiers` et `IncidentMap`, est factorisé dans `parseBbox()` (`lib/observatory.ts`), qui renvoie un tuple typé ou `null` ;
   - le calcul de la plage d'un mois, déplacé de `components/data-explorer.tsx` vers `monthRange()` dans `lib/observatory.ts` pour être testable.
 - Comportement inchangé pour toutes les entrées existantes : les tests de caractérisation, écrits avant le refactoring, passent avant et après.
+
+## TIM-160 — ESLint
+
+- ESLint 10 en flat config (`eslint.config.mjs`) : `eslint-config-next` (core-web-vitals et typescript) et toutes les règles recommandées de `eslint-plugin-jsx-a11y` (Next n'en active que quelques-unes). Next 16 ne fournit plus `next lint` : le script `lint` appelle le CLI ESLint avec `--max-warnings 0`.
+- `react/jsx-no-comment-textnodes` : les libellés visibles `// ERREUR`, `// ERREUR 404` et `// PAS ENCORE OUVERT` sont écrits `{'// …'}`. Le texte rendu est identique.
+- `react-hooks/set-state-in-effect` dans `IncidentMap` : exception ligne par ligne justifiée. Le constructeur MapLibre lève une exception de façon synchrone quand WebGL est indisponible ; l'effet reporte alors l'état d'un système externe, ce qui est l'usage prévu des effets. Restructurer le composant (ref callback ou détection WebGL via `useSyncExternalStore`) modifierait la sémantique de détection d'erreur : ce choix est laissé à un ticket dédié.
