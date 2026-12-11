@@ -15,15 +15,24 @@ export function publicDossier(d: Dossier): Dossier {
   const coordinates = publicCoordinates(d)
   return { ...d, geography: { ...d.geography, postalCode: null, longitude: coordinates?.[0] ?? null, latitude: coordinates?.[1] ?? null } }
 }
+export type Bbox = [west: number, south: number, east: number, north: number]
+const isBbox = (values: number[]): values is Bbox => values.length === 4 && values.every(Number.isFinite)
+export function parseBbox(bbox: string): Bbox | null {
+  const values = bbox.split(',').map(Number)
+  return bbox !== '' && isBbox(values) ? values : null
+}
+export function monthRange(month: string, filters: Filters) {
+  const year = Number(month.slice(0, 4)); const m = Number(month.slice(5, 7)); const start = `${month}-01`; const end = `${month}-${String(new Date(Date.UTC(year, m, 0)).getUTCDate()).padStart(2, '0')}`
+  return { debut: filters.debut && filters.debut > start ? filters.debut : start, fin: filters.fin && filters.fin < end ? filters.fin : end }
+}
 export function filterDossiers(items: Dossier[], f: Filters, ignoreBounds = false) {
-  const bounds = f.bbox.split(',').map(Number)
-  const validBounds = f.bbox !== '' && bounds.length === 4 && bounds.every(Number.isFinite)
+  const bounds = parseBbox(f.bbox)
   const search = (s: string) => s.toLocaleLowerCase('fr')
   return items.filter(d => {
     const g = d.geography
     const geo = [g.city, g.region, g.country, g.postalCode, g.type === 'online' ? 'En ligne' : '', g.type === 'unknown' || (!g.city && g.type !== 'online') ? 'Non renseigné' : ''].filter(Boolean).join(' ')
     const coordinates = publicCoordinates(d)
-    const matchesBounds = !validBounds || ignoreBounds || (coordinates !== null && coordinates[0] >= bounds[0] && coordinates[1] >= bounds[1] && coordinates[0] <= bounds[2] && coordinates[1] <= bounds[3])
+    const matchesBounds = bounds === null || ignoreBounds || (coordinates !== null && coordinates[0] >= bounds[0] && coordinates[1] >= bounds[1] && coordinates[0] <= bounds[2] && coordinates[1] <= bounds[3])
     return (!f.q || search(`${d.title} ${d.organisation} ${d.excerpt}`).includes(search(f.q))) && (!f.debut || d.publicationDate >= f.debut) && (!f.fin || d.publicationDate <= f.fin) && (!f.organisation || d.organisation === f.organisation) && (!f.categorie || d.category === f.categorie) && (!f.statut || d.status === f.statut) && (!f.lieu || search(geo).includes(search(f.lieu))) && (!f.preuve || d.evidence === f.preuve) && (!f.engagement || (f.engagement === 'soutiens' ? d.supports > 0 : f.engagement === 'experiences' ? d.fucks > 0 : true)) && matchesBounds
   })
 }

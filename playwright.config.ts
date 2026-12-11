@@ -1,0 +1,27 @@
+import { defineConfig, devices } from '@playwright/test'
+
+const port = Number(process.env.E2E_PORT ?? 3217)
+const isCI = !!process.env.CI
+
+export default defineConfig({
+  testDir: './e2e',
+  fullyParallel: true,
+  forbidOnly: isCI,
+  retries: 0,
+  workers: isCI ? 2 : undefined,
+  reporter: isCI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  use: {
+    baseURL: `http://localhost:${port}`,
+    locale: 'fr-FR',
+    trace: 'retain-on-failure',
+  },
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  // E2E runs against the production build, like real users.
+  webServer: {
+    command: `pnpm build && pnpm start --port ${port}`,
+    url: `http://localhost:${port}`,
+    // Never reuse an unknown server: a foreign app on this port would be tested silently.
+    reuseExistingServer: false,
+    timeout: 180_000,
+  },
+})
