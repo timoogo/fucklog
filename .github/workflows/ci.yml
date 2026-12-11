@@ -140,3 +140,12 @@ jobs:
           node-version-file: .nvmrc
       - name: Audit dependencies
         run: pnpm audit --audit-level=high
+      # Detection only, not a protection: GitHub Free offers no server-side rule for
+      # this private repository. Flags pushes to main that do not come from a merged PR.
+      - name: Detect direct or forced pushes to main
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        run: .github/scripts/check-main-push.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_FORCED: ${{ github.event.forced }}
