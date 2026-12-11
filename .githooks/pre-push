@@ -1,0 +1,28 @@
+#!/bin/sh
+# Client-side guardrail only: refuses direct pushes (including force pushes and
+# deletion) to main from this clone. It is NOT a server-side protection: it can be
+# bypassed with `git push --no-verify` and does not apply to clones where it is not
+# installed. Install it with: git config core.hooksPath .githooks
+# Changes reach main only through a squash-merged pull request.
+
+protected_ref="refs/heads/main"
+zero="0000000000000000000000000000000000000000"
+status=0
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$remote_ref" = "$protected_ref" ] || continue
+
+  if [ "$local_sha" = "$zero" ]; then
+    echo "pre-push: refusing to delete main on $1." >&2
+  elif [ "$remote_sha" != "$zero" ] && ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+    echo "pre-push: refusing to force push to main on $1." >&2
+  else
+    echo "pre-push: refusing to push directly to main on $1 ($local_ref)." >&2
+  fi
+  status=1
+done
+
+if [ "$status" -ne 0 ]; then
+  echo "pre-push: open a pull request from a dedicated branch instead (see CLAUDE.md)." >&2
+fi
+exit "$status"

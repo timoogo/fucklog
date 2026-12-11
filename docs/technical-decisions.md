@@ -1,0 +1,153 @@
+# Décisions techniques
+
+Journal des décisions d'infrastructure. Chaque entrée indique le contexte, la décision et ses conséquences.
+
+## TIM-160 — Versions de Node et pnpm
+
+**Contexte.** `packageManager` déclarait `pnpm@12.3.4` alors que l'installation et le build validés utilisaient pnpm 11.21.0. `pnpm-workspace.yaml` contenait `pmOnFail: ignore`, qui faisait ignorer silencieusement cet écart. Aucune version de Node n'était déclarée (Node 26 en local).
+
+**Décision.**
+
+- `packageManager: pnpm@11.21.0`, `engines.pnpm: 11.21.0`.
+- Node **24.24.0** (LTS), version exacte, déclarée à trois endroits qui doivent rester identiques :
+  - `devEngines.runtime` (`onFail: download`) : pnpm télécharge ce Node dans `node_modules/.bin/node` et l'utilise pour tous les scripts `pnpm run` / `pnpm exec`, quelle que soit la version de Node installée sur la machine ;
+  - `engines.node` : contrôlé à l'installation grâce à `engineStrict: true` ;
+  - `.nvmrc` : lu par `actions/setup-node` en CI et par les gestionnaires de versions locaux.
+- Suppression de `pmOnFail: ignore`. Avec le comportement par défaut de pnpm 11, une version de pnpm différente de `packageManager` bascule automatiquement sur la version déclarée.
+
+**Vérifications effectuées.**
+
+- `engines.node` différent du runtime → `ERR_PNPM_UNSUPPORTED_ENGINE`, l'installation échoue.
+- `packageManager` modifié → pnpm s'exécute dans la version déclarée.
+- `pnpm exec node -v` et le `node` résolu par les scripts → `v24.24.0` (Node 26 installé globalement).
+
+## TIM-160 — Dépendances
+
+- Suppression de `cn` : aucun import. `lib/utils.ts` définit sa propre fonction `cn` (clsx + tailwind-merge).
+- `shadcn` déplacé en `devDependencies` (CLI de génération de composants, jamais importé à l'exécution), plage `^4.11.0` conservée.
+
+**Diff de `pnpm-lock.yaml`** (environ 160 lignes), entièrement expliqué :
+
+- importers : suppression de `cn`, `shadcn` déplacé de `dependencies` vers `devDependencies` (toujours résolu en 4.19.0), ajout de `node: runtime:24.24.0` ;
+- packages : suppression de `cn@0.5.2`, ajout de `node@runtime:24.24.0` (archives officielles nodejs.org par plateforme, avec intégrité) ;
+- `ajv-formats@3.0.1` : normalisation des métadonnées par pnpm 11 (déclaration du peer optionnel `ajv`, même résolution `ajv@8.20.0`).
+
+Aucune autre version de paquet n'a changé : l'ensemble des clés `packages` est identique avant et après, à `cn` et `node` près.
+
+## TIM-160 — TypeScript strict
+
+- `strict` était déjà actif. Ajout de `noUncheckedIndexedAccess`, `noImplicitOverride` et `noFallthroughCasesInSwitch`.
+- `typescript.ignoreBuildErrors` supprimé de `next.config.mjs` : `next build` échoue désormais sur toute erreur de type.
+- Les 9 erreurs révélées par `noUncheckedIndexedAccess` venaient de deux logiques de parsing par index :
+  - le parsing de `bbox`, dupliqué dans `filterDossiers` et `IncidentMap`, est factorisé dans `parseBbox()` (`lib/observatory.ts`), qui renvoie un tuple typé ou `null` ;
+  - le calcul de la plage d'un mois, déplacé de `components/data-explorer.tsx` vers `monthRange()` dans `lib/observatory.ts` pour être testable.
+- Comportement inchangé pour toutes les entrées existantes : les tests de caractérisation, écrits avant le refactoring, passent avant et après.
+
+## TIM-160 — ESLint
+
+- ESLint 10 en flat config (`eslint.config.mjs`) : `eslint-config-next` (core-web-vitals et typescript) et toutes les règles recommandées de `eslint-plugin-jsx-a11y` (Next n'en active que quelques-unes). Next 16 ne fournit plus `next lint` : le script `lint` appelle le CLI ESLint avec `--max-warnings 0`.
+- `react/jsx-no-comment-textnodes` : les libellés visibles `// ERREUR`, `// ERREUR 404` et `// PAS ENCORE OUVERT` sont écrits `{'// …'}`. Le texte rendu est identique.
+- `react-hooks/set-state-in-effect` dans `IncidentMap` : exception ligne par ligne justifiée. Le constructeur MapLibre lève une exception de façon synchrone quand WebGL est indisponible ; l'effet reporte alors l'état d'un système externe, ce qui est l'usage prévu des effets. Restructurer le composant (ref callback ou détection WebGL via `useSyncExternalStore`) modifierait la sémantique de détection d'erreur : ce choix est laissé à un ticket dédié.
+
+## TIM-160 — Correctifs de sécurité des dépendances
+
+`pnpm audit --audit-level=high` échouait **dès le lockfile d'origine** (commit `71c8f68`) : 1 critique et 4 élevées, toutes dans des outils de développement.
+
+| Avis | Paquet | Chemin | Correction |
+|---|---|---|---|
+| GHSA-ghv9-86vm-4v8m (critique), GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f | `cross-spawn` 7.0.6 | eslint, shadcn | 7.1.2, dans la plage `^7.0.x` des dépendants |
+| GHSA-27r3-jxmh-p828 | `body-parser` 2.2.2 | shadcn → `@modelcontextprotocol/sdk` → express | n'est plus tiré par shadcn 4.24.1 |
+| GHSA-mrhx-c7xc-m3w5 | `zod` 3.25.76 | shadcn, eslint-plugin-react-hooks | 4.6.7. Aucune 3.x n'est corrigée et shadcn 4.19.0 imposait `zod ^3.24.1` |
+
+- La résolution de `shadcn` passe de 4.19.0 à 4.24.1, **dans la plage déclarée `^4.11.0`**, inchangée. shadcn 4.24.1 dépend de `zod ^4.2.0`. C'est un CLI de développement, jamais importé par l'application.
+- Résultat : `pnpm audit` → aucune vulnérabilité connue, tous niveaux confondus.
+- Aucun `overrides` ni aucune exclusion d'avis : les corrections passent uniquement par les plages semver déjà déclarées.
+
+## TIM-160 — ESLint 9 plutôt que 10
+
+ESLint 10 ne figure pas dans les plages de peers de `eslint-plugin-react`, `eslint-plugin-import` et `eslint-plugin-jsx-a11y`, embarqués par `eslint-config-next` 16.4.6 (qui demande `eslint >=9`). Le choix se porte donc sur ESLint `^9.39.5`. `pnpm peers check` ne signale aucun problème.
+
+**Risque résiduel** : la branche 9 d'ESLint est marquée comme n'étant plus maintenue. Il faudra passer à ESLint 10 dès que les plugins de `eslint-config-next` le supporteront. Dependabot ouvrira la PR correspondante.
+
+## TIM-160 — Tests E2E et accessibilité
+
+- Playwright lance le **build de production** (`next build && next start`) sur le port 3217, modifiable avec `E2E_PORT`. `reuseExistingServer: false` : en local, une autre application Next occupait le port 3100 et était testée silencieusement à la place de FuckLog. Aucun retry, pour ne pas masquer d'instabilité.
+- `e2e/accessibility.spec.ts` : scan axe-core de chaque route avec les tags WCAG 2.0, 2.1 et 2.2 A/AA. Un scan automatique ne vaut pas certification WCAG.
+- `e2e/keyboard.spec.ts` couvre ce qu'axe ne vérifie pas : focus visible sur chaque arrêt de tabulation, parcours de la carte au clavier avec retour du focus, alternative textuelle au graphique, état de tri annoncé, compteurs nommés.
+
+### Corrections d'accessibilité (sémantiques, sans changement visuel)
+
+Relevées par les résultats « à vérifier » d'axe et par la revue manuelle, puis corrigées après des tests en échec :
+
+| Problème | Critère WCAG | Correction |
+|---|---|---|
+| `aria-label` sur un `div` sans rôle : la carte n'était pas annoncée | 4.1.2 | `role="region"` sur le conteneur de la carte |
+| Compteurs de réactions annoncés comme de simples nombres (`aria-label` interdit sur un `span` générique) | 1.1.1, 4.1.2 | `role="img"` sur les deux compteurs de `DossierCard` |
+| Fermer l'aperçu de la carte supprimait le bouton focalisé : focus perdu | 2.4.3 | le focus revient sur l'entrée de liste correspondante |
+| État de tri du tableau non exposé | 1.3.1, 4.1.2 | `aria-sort` sur l'en-tête de la colonne triée |
+
+Aucun sélecteur CSS ne cible ces attributs : le rendu visuel est identique.
+
+### Vérifications manuelles sans correction nécessaire
+
+- Contraste des libellés d'axes du graphique, qu'axe ne peut pas calculer en SVG : `#666` sur `#f1efe6` = 4,98:1 en 12px, conforme AA.
+- `prefers-reduced-motion` : le défilement fluide est désactivé en CSS, et MapLibre désactive nativement ses animations non essentielles (`flyTo`, `easeTo`).
+- Carte : toute la sélection visible est disponible sous forme de liste de boutons, et les dossiers non localisables sous forme de liens. Les clusters et les points ne sont utilisables qu'à la souris, mais la liste couvre la même information.
+- Graphique : les liens mensuels (`.month-links`) en donnent l'équivalent textuel, utilisable au clavier.
+
+## TIM-160 — CI et sécurité
+
+- `.github/workflows/ci.yml` : six jobs indépendants et parallèles (Lint, Typecheck, Unit & Integration, E2E, Build, Security), déclenchés sur chaque pull request et sur chaque push vers `main`.
+  - `permissions: {}` au niveau du workflow. Chaque job reçoit `contents: read`, et Security reçoit en plus `pull-requests: read` (gitleaks-action liste les commits de la PR). `persist-credentials: false` sur chaque checkout.
+  - Actions épinglées par SHA de commit, vérifiées par `git ls-remote` contre les tags officiels : checkout v7.0.1, setup-node v7.2.0, pnpm/action-setup v6.1.1, upload-artifact v7.0.2, gitleaks-action v3.0.0.
+  - Node vient de `.nvmrc` et pnpm de `packageManager`. Le job Typecheck vérifie que `.nvmrc`, `engines.node`, `devEngines.runtime` et le Node effectivement utilisé par les scripts concordent.
+  - Aucun `continue-on-error`, aucun `|| true`, aucun retry. Aucun déploiement.
+- Security : Gitleaks sur tout l'historique (`fetch-depth: 0`, dépôt personnel donc sans licence, commentaires de PR désactivés) et `pnpm audit --audit-level=high`.
+- Pas de `.gitleaks.toml` : il ne ferait que répéter les règles par défaut. On l'ajoutera si une allowlist devient nécessaire.
+- Dependabot : mises à jour hebdomadaires npm et GitHub Actions, regroupées. Il ouvre des PR uniquement : aucune fusion automatique n'est configurée.
+- Workflow validé avec `actionlint` (shellcheck inclus).
+
+## TIM-161 — Garde-fous de `main` sans protection serveur
+
+**Contexte.** Le dépôt `timoogo/fucklog` est privé, sur un compte GitHub Free. Les rulesets et la protection de branche classique y sont indisponibles : `GET /repos/timoogo/fucklog/rulesets` et `GET /repos/timoogo/fucklog/branches/main/protection` répondent HTTP 403 « Upgrade to GitHub Pro or make this repository public to enable this feature ». Le dépôt doit rester privé.
+
+**Décision (option retenue : garde-fous partiels sur Free).**
+
+| Exigence initiale | Mise en œuvre | Vraiment imposée par GitHub ? |
+|---|---|---|
+| Squash merge privilégié | Squash seul mode de fusion autorisé (merge commit et rebase désactivés) | Oui, pour les fusions de PR |
+| Aucun merge automatique | `allow_auto_merge: false` | Oui |
+| Suppression des branches fusionnées | `delete_branch_on_merge: true` | Oui |
+| PR obligatoire pour modifier `main` | Hook `pre-push` local et détection CI | **Non** |
+| Interdiction des force push sur `main` | Hook `pre-push` local et détection CI (`github.event.forced`) | **Non** |
+| Interdiction de supprimer `main` | Hook `pre-push` local | **Non** |
+| Six checks obligatoires avant fusion | Les checks tournent sur chaque PR, mais rien n'empêche de fusionner s'ils sont rouges | **Non** |
+| Branche à jour avant fusion | Non imposable | **Non** |
+| Résolution des conversations | Non imposable | **Non** |
+
+**Hook `.githooks/pre-push`** (versionné, activé par `git config core.hooksPath .githooks`). Il refuse tout push dont la référence distante est `refs/heads/main` et distingue push direct, force push et suppression. Testé sur un dépôt distant jetable :
+
+| Cas | Résultat |
+|---|---|
+| Push d'une branche de travail | Autorisé |
+| Push direct vers `main` (en avance rapide, ou d'une branche via `feat/x:main`) | Refusé |
+| Force push vers `main` | Refusé |
+| Suppression de `main` | Refusé |
+| `--no-verify` | Contourné (limite inhérente aux hooks) |
+
+**Détection CI** : une étape du job Security existant (pas de septième job). Elle s'exécute uniquement sur un push vers `main` et lance `.github/scripts/check-main-push.sh`. Ce script échoue si le push est forcé, ou si l'un des commits poussés n'est pas le `merge_commit_sha` d'une PR fusionnée (API `commits/{sha}/pulls`, permission `pull-requests: read` déjà accordée). Il a été testé sur les deux cas :
+- le commit initial `71c8f68`, poussé directement, est détecté ;
+- un commit de squash d'une PR fusionnée (dépôt public `actions/checkout`) passe.
+
+**Limites.** Ces garde-fous ne constituent **pas** une protection serveur :
+
+- le hook est local, facultatif tant qu'il n'est pas installé, et contournable (`--no-verify`, édition via l'interface web de GitHub) ;
+- la détection CI intervient après coup : le commit fautif est déjà sur `main` et rien n'est annulé ;
+- rien n'empêche de fusionner une PR dont les checks échouent, qui n'est pas à jour ou dont des conversations restent ouvertes : c'est à vérifier manuellement avant chaque fusion.
+
+**Pour une protection réelle** : passer à GitHub Pro (ou rendre le dépôt public, ce qui est exclu). La configuration cible est alors un ruleset sur `main` :
+- PR obligatoire avec 0 approbation requise (projet solo) ;
+- résolution des conversations obligatoire ;
+- les six checks obligatoires, branche à jour exigée ;
+- force push et suppression bloqués ;
+- aucun contournement autorisé.
