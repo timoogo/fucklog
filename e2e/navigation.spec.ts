@@ -15,7 +15,8 @@ test('main navigation leads to each observatory view', async ({ page }) => {
   const nav = page.getByRole('navigation', { name: 'Navigation principale' })
   for (const [label, path] of [['Data', '/data'], ['Carte', '/map'], ['Dossiers', '/dossiers']] as const) {
     await nav.getByRole('link', { name: new RegExp(`^${label}`) }).click()
-    await expect(page).toHaveURL(path)
+    // Active filters (including the map's visible area, bbox) intentionally follow the user across views.
+    await expect(page).toHaveURL(url => url.pathname === path)
     await expect(nav.getByRole('link', { name: new RegExp(`^${label}`) })).toHaveAttribute('aria-current', 'page')
   }
 })
