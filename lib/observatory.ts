@@ -1,0 +1,41 @@
+import type { Dossier } from '@/lib/demo-data'
+
+export type SearchParams = Record<string, string | string[] | undefined>
+export type Filters = { q: string; debut: string; fin: string; organisation: string; categorie: string; statut: string; lieu: string; preuve: string; engagement: string; bbox: string }
+export const filterKeys = ['q', 'debut', 'fin', 'organisation', 'categorie', 'statut', 'lieu', 'preuve', 'engagement', 'bbox'] as const
+export function parseFilters(params: SearchParams): Filters {
+  return Object.fromEntries(filterKeys.map(key => [key, typeof params[key] === 'string' ? params[key] : ''])) as Filters
+}
+export function publicCoordinates(d: Dossier): [number, number] | null {
+  const g = d.geography
+  if (g.type !== 'physical' || !['city', 'region'].includes(g.precision) || g.latitude === null || g.longitude === null) return null
+  return [Math.round(g.longitude * 10) / 10, Math.round(g.latitude * 10) / 10]
+}
+export function publicDossier(d: Dossier): Dossier {
+  const coordinates = publicCoordinates(d)
+  return { ...d, geography: { ...d.geography, postalCode: null, longitude: coordinates?.[0] ?? null, latitude: coordinates?.[1] ?? null } }
+}
+export function filterDossiers(items: Dossier[], f: Filters, ignoreBounds = false) {
+  const bounds = f.bbox.split(',').map(Number)
+  const validBounds = f.bbox !== '' && bounds.length === 4 && bounds.every(Number.isFinite)
+  const search = (s: string) => s.toLocaleLowerCase('fr')
+  return items.filter(d => {
+    const g = d.geography
+    const geo = [g.city, g.region, g.country, g.postalCode, g.type === 'online' ? 'En ligne' : '', g.type === 'unknown' || (!g.city && g.type !== 'online') ? 'Non renseigné' : ''].filter(Boolean).join(' ')
+    const coordinates = publicCoordinates(d)
+    const matchesBounds = !validBounds || ignoreBounds || (coordinates !== null && coordinates[0] >= bounds[0] && coordinates[1] >= bounds[1] && coordinates[0] <= bounds[2] && coordinates[1] <= bounds[3])
+    return (!f.q || search(`${d.title} ${d.organisation} ${d.excerpt}`).includes(search(f.q))) && (!f.debut || d.publicationDate >= f.debut) && (!f.fin || d.publicationDate <= f.fin) && (!f.organisation || d.organisation === f.organisation) && (!f.categorie || d.category === f.categorie) && (!f.statut || d.status === f.statut) && (!f.lieu || search(geo).includes(search(f.lieu))) && (!f.preuve || d.evidence === f.preuve) && (!f.engagement || (f.engagement === 'soutiens' ? d.supports > 0 : f.engagement === 'experiences' ? d.fucks > 0 : true)) && matchesBounds
+  })
+}
+export function filterUrl(path: string, filters: Filters, changes: Partial<Filters> = {}) {
+  const next = { ...filters, ...changes }
+  const params = new URLSearchParams()
+  filterKeys.forEach(key => { if (next[key]) params.set(key, next[key]) })
+  const query = params.toString()
+  return `${path}${query ? `?${query}` : ''}`
+}
+export function groupBy(items: Dossier[], key: (item: Dossier) => string) {
+  const counts = new Map<string, number>()
+  items.forEach(item => { const name = key(item); counts.set(name, (counts.get(name) || 0) + 1) })
+  return Array.from(counts, ([name, count]) => ({ name, count })).sort ( (a,b) => b.count - a.count || a.name.localeCompare(b.name, 'fr'))
+}
