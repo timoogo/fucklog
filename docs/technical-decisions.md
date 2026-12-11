@@ -94,3 +94,15 @@ Aucun sélecteur CSS ne cible ces attributs : le rendu visuel est identique.
 - `prefers-reduced-motion` : le défilement fluide est désactivé en CSS, et MapLibre désactive nativement ses animations non essentielles (`flyTo`, `easeTo`).
 - Carte : toute la sélection visible est disponible sous forme de liste de boutons, et les dossiers non localisables sous forme de liens. Les clusters et les points ne sont utilisables qu'à la souris, mais la liste couvre la même information.
 - Graphique : les liens mensuels (`.month-links`) en donnent l'équivalent textuel, utilisable au clavier.
+
+## TIM-160 — CI et sécurité
+
+- `.github/workflows/ci.yml` : six jobs indépendants et parallèles (Lint, Typecheck, Unit & Integration, E2E, Build, Security), déclenchés sur chaque pull request et sur chaque push vers `main`.
+  - `permissions: {}` au niveau du workflow. Chaque job reçoit `contents: read`, et Security reçoit en plus `pull-requests: read` (gitleaks-action liste les commits de la PR). `persist-credentials: false` sur chaque checkout.
+  - Actions épinglées par SHA de commit, vérifiées par `git ls-remote` contre les tags officiels : checkout v7.0.1, setup-node v7.2.0, pnpm/action-setup v6.1.1, upload-artifact v7.0.2, gitleaks-action v3.0.0.
+  - Node vient de `.nvmrc` et pnpm de `packageManager`. Le job Typecheck vérifie que `.nvmrc`, `engines.node`, `devEngines.runtime` et le Node effectivement utilisé par les scripts concordent.
+  - Aucun `continue-on-error`, aucun `|| true`, aucun retry. Aucun déploiement.
+- Security : Gitleaks sur tout l'historique (`fetch-depth: 0`, dépôt personnel donc sans licence, commentaires de PR désactivés) et `pnpm audit --audit-level=high`.
+- Pas de `.gitleaks.toml` : il ne ferait que répéter les règles par défaut. On l'ajoutera si une allowlist devient nécessaire.
+- Dependabot : mises à jour hebdomadaires npm et GitHub Actions, regroupées. Il ouvre des PR uniquement : aucune fusion automatique n'est configurée.
+- Workflow validé avec `actionlint` (shellcheck inclus).
