@@ -47,6 +47,16 @@ function migrate() {
       }
       db.exec('PRAGMA user_version = 1')
     }
+    if (version < 2) {
+      // Agent Gateway (additive). Keys are stored hashed; the request log never stores bodies or secrets.
+      db.exec(`CREATE TABLE IF NOT EXISTS agent_settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS api_keys (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, key_prefix TEXT NOT NULL, key_hash TEXT NOT NULL UNIQUE, permissions TEXT NOT NULL, created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created_at INTEGER NOT NULL, expires_at INTEGER, revoked_at INTEGER, last_used_at INTEGER);
+CREATE TABLE IF NOT EXISTS api_request_log (id INTEGER PRIMARY KEY, api_key_id INTEGER REFERENCES api_keys(id) ON DELETE SET NULL, channel TEXT NOT NULL, operation TEXT NOT NULL, status INTEGER NOT NULL, error_code TEXT, duration_ms INTEGER NOT NULL, created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS api_request_log_key_time ON api_request_log (api_key_id, created_at);
+CREATE INDEX IF NOT EXISTS api_request_log_time ON api_request_log (created_at);
+CREATE TABLE IF NOT EXISTS idempotency_records (api_key_id INTEGER NOT NULL REFERENCES api_keys(id) ON DELETE CASCADE, idempotency_key TEXT NOT NULL, operation TEXT NOT NULL, request_hash TEXT NOT NULL, response_status INTEGER, response_body TEXT, created_at INTEGER NOT NULL, PRIMARY KEY (api_key_id, idempotency_key));`)
+      db.exec('PRAGMA user_version = 2')
+    }
     db.exec('COMMIT')
   } catch (error) {
     db.exec('ROLLBACK')
