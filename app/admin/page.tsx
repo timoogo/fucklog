@@ -1,5 +1,42 @@
 import Link from 'next/link'
 import { requireUser } from '@/lib/server/auth'
 import db from '@/lib/server/db'
-import { moderate, addReference, setUserStatus, setUserRole, deleteReference } from '@/app/actions'
-export default async function Page() {const u=await requireUser(true); const items=db.prepare("SELECT id,title,organisation FROM dossiers WHERE status='submitted' ORDER BY id").all() as {id:number;title:string;organisation:string}[];const users=db.prepare('SELECT id,email,role,active FROM users ORDER BY id').all() as {id:number;email:string;role:string;active:number}[];const orgs=db.prepare('SELECT name FROM organisations ORDER BY name').all() as {name:string}[];const cats=db.prepare('SELECT name FROM categories ORDER BY name').all() as {name:string}[];return <main className="local-wrap"><nav><Link href="/mes-dossiers">MES DOSSIERS</Link> · <Link href="/compte">MON COMPTE</Link> · <Link href="/">OBSERVATOIRE</Link></nav><h1>ADMINISTRATION<span>.</span></h1><p>Connecté : {u.email} · données de test uniquement.</p><h2>DOSSIERS SOUMIS</h2>{items.length===0 && <p>Aucun dossier soumis.</p>}<ul>{items.map(d=><li key={d.id}><Link href={`/mes-dossiers/${d.id}`}>{d.title} — {d.organisation}</Link><form action={moderate}><input type="hidden" name="id" value={d.id}/><button name="decision" value="published">APPROUVER</button> <button name="decision" value="rejected">REFUSER</button></form></li>)}</ul><h2>ORGANISMES ET CATÉGORIES</h2>{([['organisations',orgs],['categories',cats]] as const).map(([type,values])=><div key={type}><h3>{type}</h3><ul>{values.map(x=><li key={x.name}>{x.name}<form action={deleteReference}><input type="hidden" name="type" value={type}/><input type="hidden" name="name" value={x.name}/><button>RETIRER DU RÉFÉRENTIEL</button></form></li>)}</ul></div>)}<form action={addReference} className="local-form"><label>Type<select name="type"><option value="organisations">Organisme</option><option value="categories">Catégorie</option></select></label><label>Nom<input name="name" required maxLength={200}/></label><button>AJOUTER</button></form><h2>UTILISATEURS</h2><ul>{users.map(x=><li key={x.id}>{x.email} — {x.role} — {x.active?'actif':'désactivé'}{x.id!==u.id && <form action={setUserStatus}><input type="hidden" name="id" value={x.id}/><button>{x.active?'DÉSACTIVER':'RÉACTIVER'}</button></form>}{x.id!==u.id && <form action={setUserRole}><input type="hidden" name="id" value={x.id}/><button>{x.role==='admin'?'RETIRER LE RÔLE ADMIN':'NOMMER ADMIN'}</button></form>}</li>)}</ul></main>}
+import { referenceLists } from '@/lib/server/data'
+import { addReference, deleteReference, setUserRole, setUserStatus } from '@/app/actions'
+import { AccountNav } from '@/components/account-nav'
+import { slugify } from '@/lib/dossiers'
+
+type Item = { id: number; title: string; organisation: string; email: string; evidence: number; date: string | null }
+const listDossiers = (status: 'submitted' | 'published') => db.prepare(`SELECT dossiers.id, dossiers.title, dossiers.organisation, users.email, (SELECT COUNT(*) FROM evidence WHERE evidence.dossier_id=dossiers.id) AS evidence, dossiers.published_at AS date
+  FROM dossiers JOIN users ON users.id=dossiers.owner_id WHERE dossiers.status=? ORDER BY dossiers.id ${status === 'submitted' ? 'ASC' : 'DESC'}`).all(status) as Item[]
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ erreur?: string; decision?: string }> }) {
+  const admin = await requireUser(true), p = await searchParams
+  const submitted = listDossiers('submitted'), published = listDossiers('published'), refs = referenceLists()
+  const users = db.prepare('SELECT users.id, users.email, users.role, users.active, (SELECT COUNT(*) FROM dossiers WHERE owner_id=users.id) AS dossiers FROM users ORDER BY users.id').all() as { id: number; email: string; role: string; active: number; dossiers: number }[]
+  const headers = <tr><th scope="col">Dossier</th><th scope="col">Organisme</th><th scope="col">Contributeur</th><th scope="col">Pièces</th></tr>
+
+  return <main className="local-wrap"><AccountNav user={admin} current="/admin"/>
+    <h1>ADMINISTRATION<span>.</span></h1>
+    <p>Connecté : {admin.email} · données de test uniquement.</p>
+    {p.erreur && <p role="alert" className="local-notice">{p.erreur}</p>}
+    {p.decision && <p role="status" className="local-notice">Décision enregistrée.</p>}
+
+    <h2 id="a-examiner">DOSSIERS À EXAMINER ({submitted.length})</h2>
+    {submitted.length === 0 ? <p>Aucun dossier soumis.</p> : <table className="local-table"><thead>{headers}</thead><tbody>{submitted.map(d => <tr key={d.id}><td><Link href={`/mes-dossiers/${d.id}`}>Examiner : {d.title}</Link></td><td>{d.organisation}</td><td>{d.email}</td><td>{d.evidence}</td></tr>)}</tbody></table>}
+
+    <h2 id="publies">DOSSIERS PUBLIÉS ({published.length})</h2>
+    {published.length === 0 ? <p>Aucun dossier publié.</p> : <table className="local-table"><thead>{headers}</thead><tbody>{published.map(d => <tr key={d.id}><td><Link href={`/mes-dossiers/${d.id}`}>Modifier ou retirer : {d.title}</Link> · <Link href={`/dossiers/${d.id}-${slugify(d.title)}`}>page publique de « {d.title} »</Link></td><td>{d.organisation}</td><td>{d.email}</td><td>{d.evidence}</td></tr>)}</tbody></table>}
+
+    <h2 id="referentiels">ORGANISMES ET CATÉGORIES</h2>
+    <p className="local-hint">Ces listes sont proposées aux contributeurs lors de la saisie. Retirer une entrée ne modifie pas les dossiers existants.</p>
+    {([['organisations', 'Organismes', refs.organisations], ['categories', 'Catégories', refs.categories]] as const).map(([type, label, values]) => <section key={type} aria-labelledby={`ref-${type}`}><h3 id={`ref-${type}`}>{label}</h3>
+      {values.length === 0 ? <p>Aucune entrée.</p> : <ul>{values.map(name => <li key={name}>{name}<form action={deleteReference} className="local-inline"><input type="hidden" name="type" value={type}/><input type="hidden" name="name" value={name}/><button aria-label={`Retirer ${name} des ${label.toLowerCase()}`}>RETIRER</button></form></li>)}</ul>}</section>)}
+    <form action={addReference} className="local-form"><label>Type<select name="type"><option value="organisations">Organisme</option><option value="categories">Catégorie</option></select></label><label>Nom<input name="name" required maxLength={200}/></label><button>AJOUTER AU RÉFÉRENTIEL</button></form>
+
+    <h2 id="utilisateurs">UTILISATEURS</h2>
+    <table className="local-table"><thead><tr><th scope="col">Adresse</th><th scope="col">Rôle</th><th scope="col">État</th><th scope="col">Dossiers</th><th scope="col">Actions</th></tr></thead>
+      <tbody>{users.map(x => <tr key={x.id}><td>{x.email}</td><td>{x.role === 'admin' ? 'Administrateur' : 'Contributeur'}</td><td>{x.active ? 'Actif' : 'Désactivé'}</td><td>{x.dossiers}</td>
+        <td>{x.id === admin.id ? 'Votre compte' : <><form action={setUserStatus}><input type="hidden" name="id" value={x.id}/><button aria-label={`${x.active ? 'Désactiver' : 'Réactiver'} ${x.email}`}>{x.active ? 'DÉSACTIVER' : 'RÉACTIVER'}</button></form><form action={setUserRole}><input type="hidden" name="id" value={x.id}/><button aria-label={`${x.role === 'admin' ? 'Retirer admin' : 'Nommer admin'} : ${x.email}`}>{x.role === 'admin' ? 'RETIRER ADMIN' : 'NOMMER ADMIN'}</button></form></>}</td></tr>)}</tbody></table>
+  </main>
+}

@@ -1,9 +1,18 @@
 import 'server-only'
 import db from './db'
-import { formatDate, type Dossier } from '@/lib/demo-data'
-export type RecordRow = {id:number; owner_id:number; title:string; description:string; organisation:string; category:string; incident_date:string; city:string; latitude:number|null; longitude:number|null; status:string; published_at:string|null; created_at:string}
-export const slug = (s:string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')
+import { toPublicDossier, type PublicEvent, type PublishedRow } from '@/lib/dossiers'
+import type { Dossier } from '@/lib/demo-data'
+
+/** Seule source de l'observatoire public : dossiers publiés, projetés sans données privées. */
 export function publicDossiers(): Dossier[] {
- const rows=db.prepare("SELECT id,title,description,organisation,category,incident_date,city,latitude,longitude,published_at FROM dossiers WHERE status='published' ORDER BY published_at DESC").all() as unknown as RecordRow[]
- return rows.map(d=>{const date=(d.published_at ?? '').slice(0,10); const name=d.organisation; return {slug:`${d.id}-${slug(d.title)}`,organisation:name,initials:name.slice(0,2).toUpperCase(),organisationSlug:slug(name),category:d.category,title:d.title,excerpt:d.description.slice(0,200),publicationDate:date,incidentDate:d.incident_date || null,firstResponseDate:null,resolutionDate:null,geography:{country:'France',region:null,city:d.city || null,postalCode:null,latitude:d.latitude,longitude:d.longitude,precision:d.city?'city':'unknown',type:d.city?'physical':'unknown'},evidence:'unknown',statusHistory:[],status:'Publié',supports:0,fucks:0,narrative:[d.description],date:formatDate(date),location:d.city || 'Lieu non renseigné'}})
+  const rows = db.prepare("SELECT id,title,description,organisation,category,incident_date,city,latitude,longitude,published_at FROM dossiers WHERE status='published' ORDER BY published_at DESC, id DESC").all() as unknown as PublishedRow[]
+  const events = db.prepare("SELECT events.dossier_id, events.date, events.kind FROM events JOIN dossiers ON dossiers.id=events.dossier_id WHERE dossiers.status='published'").all() as unknown as (PublicEvent & { dossier_id: number })[]
+  const evidence = db.prepare("SELECT evidence.dossier_id, COUNT(*) AS count FROM evidence JOIN dossiers ON dossiers.id=evidence.dossier_id WHERE dossiers.status='published' GROUP BY evidence.dossier_id").all() as unknown as { dossier_id: number; count: number }[]
+  return rows.map(row => toPublicDossier(row, events.filter(e => e.dossier_id === row.id), evidence.find(e => e.dossier_id === row.id)?.count ?? 0))
+}
+
+export type ReferenceLists = { organisations: string[]; categories: string[] }
+export function referenceLists(): ReferenceLists {
+  const names = (table: 'organisations' | 'categories') => (db.prepare(`SELECT name FROM ${table} ORDER BY name`).all() as { name: string }[]).map(r => r.name)
+  return { organisations: names('organisations'), categories: names('categories') }
 }

@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomBytes, scryptSync } from 'node:crypto'
+import { dossiers as demoDossiers } from '@/lib/demo-data'
 
 const dir = process.env.FUCKLOG_DATA_DIR || join(process.cwd(), '.local-data')
 mkdirSync(dir, { recursive: true, mode: 0o700 })
@@ -17,9 +18,41 @@ CREATE TABLE IF NOT EXISTS organisations (name TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS categories (name TEXT PRIMARY KEY);
 `)
 export function passwordHash(password: string) { const salt = randomBytes(16).toString('hex'); return `${salt}:${scryptSync(password, salt, 64).toString('hex')}` }
-const seed = db.prepare('SELECT id FROM users WHERE email = ?').get('admin@fucklog.local')
-if (!seed) db.prepare('INSERT OR IGNORE INTO users (email,password,role) VALUES (?,?,?)').run('admin@fucklog.local', passwordHash('FuckLog-local-2026!'), 'admin')
-const contributor = db.prepare('SELECT id FROM users WHERE email = ?').get('test@fucklog.local')
-if (!contributor) db.prepare('INSERT OR IGNORE INTO users (email,password,role) VALUES (?,?,?)').run('test@fucklog.local', passwordHash('FuckLog-test-2026!'), 'user')
+
+// Comptes de test locaux (voir README). Jamais de compte réel.
+for (const [email, password, role] of [['admin@fucklog.local', 'FuckLog-local-2026!', 'admin'], ['test@fucklog.local', 'FuckLog-test-2026!', 'user']] as const) {
+  if (!db.prepare('SELECT id FROM users WHERE email = ?').get(email)) db.prepare('INSERT OR IGNORE INTO users (email,password,role) VALUES (?,?,?)').run(email, passwordHash(password), role)
+}
+
+const daysBefore = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) - days * 86400000).toISOString().slice(0, 10)
+
+/** Migrations versionnées par PRAGMA user_version. BEGIN IMMEDIATE sérialise les processus du build. */
+function migrate() {
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    const { user_version: version } = db.prepare('PRAGMA user_version').get() as { user_version: number }
+    if (version < 1) {
+      const columns = db.prepare('PRAGMA table_info(dossiers)').all() as { name: string }[]
+      if (!columns.some(c => c.name === 'moderation_note')) db.exec("ALTER TABLE dossiers ADD COLUMN moderation_note TEXT NOT NULL DEFAULT ''")
+      // Base neuve : on publie les exemples fictifs pour que l'observatoire ne soit pas vide.
+      const { count } = db.prepare('SELECT COUNT(*) AS count FROM dossiers').get() as { count: number }
+      const owner = db.prepare('SELECT id FROM users WHERE email = ?').get('test@fucklog.local') as { id: number } | undefined
+      if (count === 0 && owner) for (const d of demoDossiers) {
+        const { lastInsertRowid } = db.prepare("INSERT INTO dossiers (owner_id,title,description,organisation,category,incident_date,city,latitude,longitude,status,published_at) VALUES (?,?,?,?,?,?,?,?,?,'published',?)")
+          .run(owner.id, d.title, d.narrative.join('\n\n'), d.organisation, d.category, daysBefore(d.publicationDate, 90), d.geography.city ?? '', d.geography.latitude, d.geography.longitude, d.publicationDate)
+        db.prepare("INSERT INTO events (dossier_id,date,kind,description) VALUES (?,?,'demarche','Réclamation fictive adressée au service client.')").run(lastInsertRowid, daysBefore(d.publicationDate, 60))
+        if (d.status !== 'Sans réponse') db.prepare("INSERT INTO events (dossier_id,date,kind,description) VALUES (?,?,'reponse','Réponse fictive de l’organisme.')").run(lastInsertRowid, daysBefore(d.publicationDate, 20))
+        db.prepare('INSERT OR IGNORE INTO organisations (name) VALUES (?)').run(d.organisation)
+        db.prepare('INSERT OR IGNORE INTO categories (name) VALUES (?)').run(d.category)
+      }
+      db.exec('PRAGMA user_version = 1')
+    }
+    db.exec('COMMIT')
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
+}
+migrate()
 db.prepare('INSERT OR IGNORE INTO categories (name) VALUES (?)').run('Service public')
 export default db

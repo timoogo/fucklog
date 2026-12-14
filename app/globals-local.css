@@ -9,3 +9,15 @@
 .local-form label { display: grid; gap: .4rem; font-weight: 700; }
 .local-form input, .local-form textarea, .local-form select { border: 1px solid #161616; background: white; color:#161616; padding: .7rem; width: 100%; }
 .local-wrap :focus-visible { outline: 3px solid #e33; outline-offset: 3px; }
+.local-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.local-nav ul { display: flex; flex-wrap: wrap; gap: 1.25rem; list-style: none; padding: 0; margin: 0; font-weight: 800; }
+.local-nav li { margin: 0; }
+.local-nav [aria-current=page] { color: var(--red); }
+.local-wrap h3 { font-size: 1.15rem; font-weight: 800; margin: 1.5rem 0 .5rem; }
+.local-notice { border: 2px solid #161616; padding: 1rem; margin: 1rem 0; }
+.local-notice[role=alert] { border-color: var(--red); }
+.local-inline { display: inline; margin-left: .75rem; }
+.local-table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+.local-table th, .local-table td { text-align: left; border-bottom: 1px solid #161616; padding: .6rem .4rem; vertical-align: top; }
+.local-table td form { display: inline-block; margin-right: .5rem; }
+.local-hint { font-size: .9rem; color: #494943; }
