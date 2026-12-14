@@ -16,4 +16,5 @@ export const privateRoutes = [
   { name: 'mes dossiers', path: '/mes-dossiers' },
   { name: 'mon compte', path: '/compte' },
   { name: 'administration', path: '/admin' },
+  { name: 'agents et API', path: '/admin/debug' },
 ] as const

@@ -77,3 +77,14 @@ describe('mapping', () => {
     expect(Object.keys(resource)).not.toContain('owner_id')
   })
 })
+
+describe('documentation examples', () => {
+  it('are valid against the published schemas', async () => {
+    const { exampleCase, agentExamples } = await import('@/lib/agent-examples')
+    expect(validate(caseCreateSchema, exampleCase)).toEqual([])
+    const examples = agentExamples('http://127.0.0.1:3000')
+    expect(JSON.parse(examples.caseJson)).toEqual(exampleCase)
+    expect(JSON.parse(examples.mcpJson).mcpServers.fucklog).toMatchObject({ type: 'http', url: 'http://127.0.0.1:3000/api/mcp' })
+    expect(examples.curl.map(e => e.command).join('\n')).not.toMatch(/fl_[A-Za-z0-9_-]{20}/)
+  })
+})

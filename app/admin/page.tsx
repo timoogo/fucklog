@@ -5,6 +5,7 @@ import { referenceLists } from '@/lib/server/data'
 import { addReference, deleteReference, setUserRole, setUserStatus } from '@/app/actions'
 import { AccountNav } from '@/components/account-nav'
 import { slugify } from '@/lib/dossiers'
+import { adminDebugEnabled } from '@/lib/server/agent-gateway'
 
 type Item = { id: number; title: string; organisation: string; email: string; evidence: number; date: string | null }
 const listDossiers = (status: 'submitted' | 'published') => db.prepare(`SELECT dossiers.id, dossiers.title, dossiers.organisation, users.email, (SELECT COUNT(*) FROM evidence WHERE evidence.dossier_id=dossiers.id) AS evidence, dossiers.published_at AS date
@@ -19,6 +20,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   return <main className="local-wrap"><AccountNav user={admin} current="/admin"/>
     <h1>ADMINISTRATION<span>.</span></h1>
     <p>Connecté : {admin.email} · données de test uniquement.</p>
+    {adminDebugEnabled() && <p><Link href="/admin/debug">AGENTS ET API : CLÉS, MCP ET DEBUG ↗</Link></p>}
     {p.erreur && <p role="alert" className="local-notice">{p.erreur}</p>}
     {p.decision && <p role="status" className="local-notice">Décision enregistrée.</p>}
 

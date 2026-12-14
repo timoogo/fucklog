@@ -28,3 +28,16 @@
 .local-table th, .local-table td { text-align: left; border-bottom: 1px solid #161616; padding: .6rem .4rem; vertical-align: top; }
 .local-table td form { display: inline-block; margin-right: .5rem; }
 .local-hint { font-size: .9rem; color: #494943; }
+.local-code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; border: 2px solid #161616; background: #fff; color: #161616; padding: 1rem; font-family: var(--font-geist-mono), monospace; font-size: .85rem; line-height: 1.45; margin: .5rem 0; }
+textarea.local-code { width: 100%; }
+.local-snippet { margin: .5rem 0 1.25rem; }
+.local-checks { border: 2px solid #161616; padding: 1rem; display: grid; gap: .6rem; }
+.local-checks legend { font-weight: 800; padding: 0 .4rem; }
+.local-checks label { display: block; font-weight: 400; }
+.local-toc ul { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; list-style: none; padding: 0; }
+.local-toc li { margin: 0; }
+.local-wrap details { margin: .75rem 0; }
+.local-wrap summary { cursor: pointer; font-weight: 800; }
+.local-wrap code { font-family: var(--font-geist-mono), monospace; font-size: .9em; }
+.copy-button [role=status] { font-size: .9rem; }
+.local-wrap button:disabled { opacity: .6; cursor: not-allowed; }
