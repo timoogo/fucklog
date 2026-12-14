@@ -151,3 +151,19 @@ Aucun sélecteur CSS ne cible ces attributs : le rendu visuel est identique.
 - les six checks obligatoires, branche à jour exigée ;
 - force push et suppression bloqués ;
 - aucun contournement autorisé.
+
+## MVP fonctionnel local — persistance, comptes, modération
+
+**Contexte.** Le MVP doit être utilisable en local (compte, dossier, preuves, modération, publication) sans bloquer sur les arbitrages d'hébergement et de protection des données, non tranchés. Uniquement des données de test.
+
+**Décisions (simples et réversibles).**
+
+- **Aucune nouvelle dépendance.** Persistance avec `node:sqlite` (intégré à Node 24), fichier `.local-data/fucklog.sqlite` (ignoré par Git, `FUCKLOG_DATA_DIR` pour le déplacer, utilisé par les tests E2E). Les pièces sont stockées en BLOB, **non chiffrées**.
+- **Schéma versionné** par `PRAGMA user_version`, migrations dans une transaction `BEGIN IMMEDIATE` (le build lance plusieurs processus). v1 : colonne `moderation_note` et, sur une base vide, publication des quatre exemples fictifs de `lib/demo-data.ts` pour que l'observatoire ne soit pas vide.
+- **Comptes** : mots de passe hachés avec `scrypt` (sel aléatoire), sessions par jeton aléatoire dont seul le SHA-256 est stocké, cookie `httpOnly`, `SameSite=Lax`, 7 jours. Rôles `user` et `admin`, vérifiés côté serveur dans chaque page et chaque Server Action (`requireUser`). La protection CSRF repose sur la vérification d'origine des Server Actions de Next.
+- **Règles métier pures dans `lib/dossiers.ts`** (testées) : validation des saisies, transitions (`draft`/`rejected` → `submitted` par le propriétaire ; `submitted` → `published`/`rejected` et `published` → `rejected` par un administrateur, motif obligatoire pour refuser), validation des pièces par signature binaire (le type MIME du navigateur n'est pas une preuve).
+- **Projection publique** (`toPublicDossier`) : seule source de l'observatoire. Exposés : titre, description, organisme, catégorie, date d'incident, ville, coordonnées arrondies au dixième, type et date des démarches/réponses/résolutions, présence ou non de pièces. Jamais exposés : propriétaire, pièces, descriptions des événements, brouillons, dossiers soumis ou refusés. Le statut public (« Sans réponse », « Réponse reçue », « Résolu ») et les dates de réponse et de résolution sont dérivés de la chronologie.
+- **Pièces** : téléchargement en `application/octet-stream` (`attachment`, `nosniff`, `no-store`), réservé au propriétaire et aux administrateurs. Aperçu en ligne pour les images (CSP `sandbox`) et les PDF (sans `sandbox`, incompatible avec le lecteur PDF du navigateur).
+- **Message X** : texte préparé (`prepareXMessage`) et modifiable, limité à 256 caractères (280 moins le lien compté 23 et l'espace). Publication par l'intention `x.com/intent/post` : aucune API ni jeton X.
+
+**Conséquences et limites, à lever avant toute ouverture publique.** Pas de limitation des tentatives de connexion, pas de vérification d'adresse e-mail ni de réinitialisation de mot de passe, pas de chiffrement des pièces, pas de journal d'audit de la modération, base mono-machine. Le texte de méthodologie de l'observatoire (« les dates d'incident, de réponse et de résolution ne sont pas renseignées ») n'est plus exact : texte éditorial, laissé en l'état en attente d'arbitrage.
