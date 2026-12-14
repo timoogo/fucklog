@@ -19,5 +19,7 @@ CREATE TABLE IF NOT EXISTS categories (name TEXT PRIMARY KEY);
 export function passwordHash(password: string) { const salt = randomBytes(16).toString('hex'); return `${salt}:${scryptSync(password, salt, 64).toString('hex')}` }
 const seed = db.prepare('SELECT id FROM users WHERE email = ?').get('admin@fucklog.local')
 if (!seed) db.prepare('INSERT OR IGNORE INTO users (email,password,role) VALUES (?,?,?)').run('admin@fucklog.local', passwordHash('FuckLog-local-2026!'), 'admin')
+const contributor = db.prepare('SELECT id FROM users WHERE email = ?').get('test@fucklog.local')
+if (!contributor) db.prepare('INSERT OR IGNORE INTO users (email,password,role) VALUES (?,?,?)').run('test@fucklog.local', passwordHash('FuckLog-test-2026!'), 'user')
 db.prepare('INSERT OR IGNORE INTO categories (name) VALUES (?)').run('Service public')
 export default db

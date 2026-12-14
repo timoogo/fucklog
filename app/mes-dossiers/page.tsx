@@ -1,0 +1,5 @@
+import Link from 'next/link'
+import { requireUser } from '@/lib/server/auth'
+import db from '@/lib/server/db'
+import { newDossier, logout } from '@/app/actions'
+export default async function Page() {const u=await requireUser(); const items=db.prepare('SELECT id,title,status FROM dossiers WHERE owner_id=? ORDER BY id DESC').all(u.id) as {id:number;title:string;status:string}[];return <main className="local-wrap"><nav><Link href="/">OBSERVATOIRE</Link> · <Link href="/compte">MON COMPTE</Link> {u.role==='admin' && <> · <Link href="/admin">ADMINISTRATION</Link></>}</nav><h1>MES DOSSIERS<span>.</span></h1><p>Utilisez uniquement des données de test. Les pièces restent privées.</p><form action={newDossier}><button>CRÉER UN DOSSIER</button></form><ul>{items.map(d=><li key={d.id}><Link href={`/mes-dossiers/${d.id}`}>{d.title || 'Brouillon sans titre'}</Link> — {({draft:'Brouillon',submitted:'Soumis',published:'Publié',rejected:'Refusé'} as Record<string,string>)[d.status]}</li>)}</ul><form action={logout}><button>SE DÉCONNECTER</button></form></main>}

@@ -32,7 +32,7 @@ export function IncidentMap({ allItems, visibleItems, filters }: { allItems: Dos
   mapRef.current = map; map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
   const initial = parseBbox(new URLSearchParams(window.location.search).get('bbox') ?? '')
   if (initial) map.fitBounds([[initial[0], initial[1]],[initial[2], initial[3]]], { duration: 0, padding: 0 })
-  const updateBounds = () => { const b = map.getBounds(); const bbox = [b.getWest(),b.getSouth(),b.getEast(),b.getNorth()].map(n => n.toFixed(4)).join(','); const params = new URLSearchParams(window.location.search); if (params.get('bbox') !== bbox) { params.set('bbox', bbox); router.replace(`/map?${params.toString()}`, { scroll: false }) } }
+  const updateBounds = () => { if (window.location.pathname !== '/map') return; const b = map.getBounds(); const bbox = [b.getWest(),b.getSouth(),b.getEast(),b.getNorth()].map(n => n.toFixed(4)).join(','); const params = new URLSearchParams(window.location.search); if (params.get('bbox') !== bbox) { params.set('bbox', bbox); router.replace(`/map?${params.toString()}`, { scroll: false }) } }
   map.on('load', () => {
    map.addSource('incidents', { type: 'geojson', data: geojson(allItems), cluster: true, clusterMaxZoom: 12, clusterRadius: 45 })
    map.addLayer({ id: 'clusters', type: 'circle', source: 'incidents', filter: ['has', 'point_count'], paint: { 'circle-color': '#161616', 'circle-radius': 20, 'circle-stroke-color': '#f1efe6', 'circle-stroke-width': 2 } })
@@ -41,7 +41,7 @@ export function IncidentMap({ allItems, visibleItems, filters }: { allItems: Dos
    map.on('click', 'incidents-point', event => { const slug = event.features?.[0]?.properties?.slug; if (typeof slug === 'string') setSelected(slug) })
    map.on('click', 'clusters', async event => { const feature = event.features?.[0]; if (!feature || feature.geometry.type !== 'Point') return; const zoom = await (map.getSource('incidents') as GeoJSONSource).getClusterExpansionZoom(Number(feature.properties?.cluster_id)); map.easeTo({ center: feature.geometry.coordinates as [number, number], zoom }) })
    map.on('mouseenter', 'incidents-point', () => { map.getCanvas().style.cursor = 'pointer' }); map.on('mouseleave', 'incidents-point', () => { map.getCanvas().style.cursor = '' })
-   setReady(true); updateBounds(); map.on('moveend', updateBounds)
+   setReady(true); map.on('moveend', updateBounds)
   })
   return () => { map.remove(); mapRef.current = null }
  // The map instance persists while URL filters change; its source is updated below.

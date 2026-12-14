@@ -1,0 +1,11 @@
+.local-wrap { max-width: 860px; margin: 0 auto; padding: 3rem 1.5rem; min-height:100vh; }
+.local-wrap h1 { font-size: clamp(2.5rem, 7vw, 5rem); font-weight: 900; line-height: 1; margin: 2rem 0; }
+.local-wrap h1 span { color: #e33; }
+.local-wrap h2 { font-size: 1.5rem; font-weight: 800; margin: 2rem 0 1rem; }
+.local-wrap a { text-decoration: underline; }
+.local-wrap li { margin: 1rem 0; }
+.local-wrap button { padding: .8rem 1rem; background: #161616; color: white; font-weight: 700; cursor: pointer; margin: .5rem 0; }
+.local-form { display: grid; gap: 1rem; margin: 1.5rem 0; }
+.local-form label { display: grid; gap: .4rem; font-weight: 700; }
+.local-form input, .local-form textarea, .local-form select { border: 1px solid #161616; background: white; color:#161616; padding: .7rem; width: 100%; }
+.local-wrap :focus-visible { outline: 3px solid #e33; outline-offset: 3px; }

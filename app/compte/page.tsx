@@ -1,0 +1,4 @@
+import Link from 'next/link'
+import { requireUser } from '@/lib/server/auth'
+import { changePassword, logout } from '@/app/actions'
+export default async function Page({searchParams}:{searchParams:Promise<{erreur?:string}>}) {const u=await requireUser(); const p=await searchParams;return <main className="local-wrap"><Link href="/mes-dossiers">← MES DOSSIERS</Link><h1>MON COMPTE<span>.</span></h1><p>{u.email} · {u.role === 'admin' ? 'Administrateur' : 'Contributeur'}</p>{p.erreur && <p role="alert">{p.erreur}</p>}<form action={changePassword} className="local-form"><label>Mot de passe actuel<input name="oldPassword" type="password" autoComplete="current-password" required/></label><label>Nouveau mot de passe<input name="newPassword" type="password" autoComplete="new-password" minLength={12} required/></label><button>CHANGER LE MOT DE PASSE</button></form><form action={logout}><button>SE DÉCONNECTER</button></form></main>}
