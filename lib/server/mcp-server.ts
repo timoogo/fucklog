@@ -1,6 +1,6 @@
 import 'server-only'
 import { apiError, errorStatus, operationByName, operations, type ApiError, type JsonSchema } from '@/lib/agent-api'
-import { checkAccess, getSettings, logRequest, readBody } from './agent-gateway'
+import { checkAccess, getSettings, logRequest, readBody, requestOrigin } from './agent-gateway'
 import { invokeOperation } from './agent-operations'
 
 /**
@@ -50,7 +50,7 @@ function refusal(error: ApiError, headers: Record<string, string> = {}) {
 
 export async function handleMcpRequest(request: Request): Promise<Response> {
   if (request.method !== 'POST') return reply(rpcError(null, -32000, 'Method not allowed: this stateless server accepts POST only'), 405, { Allow: 'POST' })
-  const started = performance.now(), settings = getSettings(), origin = new URL(request.url).origin
+  const started = performance.now(), settings = getSettings(), origin = requestOrigin(request)
   const access = checkAccess('mcp', request, settings)
   const log = (operation: string, status: number, errorCode: string | null) =>
     logRequest({ apiKeyId: access.ok ? access.key.id : access.keyId, channel: 'mcp', operation, status, errorCode, durationMs: performance.now() - started }, settings)

@@ -220,6 +220,9 @@ describe('keys, permissions and isolation', () => {
   it('refuses cross-origin requests', async () => {
     expect((await rest('GET', '/categories', { headers: { origin: 'https://evil.example' } })).body.error?.code).toBe('FORBIDDEN_ORIGIN')
     expect((await rest('GET', '/categories', { headers: { origin } })).status).toBe(200)
+    // Behind next start, request.url and the Host header may name the same server differently: Host wins.
+    expect((await rest('GET', '/categories', { headers: { origin: 'http://127.0.0.1:3217', host: '127.0.0.1:3217' } })).status).toBe(200)
+    expect((await rest('GET', '/categories', { headers: { origin: 'http://127.0.0.1:3217', host: 'localhost:3217' } })).body.error?.code).toBe('FORBIDDEN_ORIGIN')
   })
 })
 

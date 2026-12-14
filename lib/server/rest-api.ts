@@ -2,7 +2,7 @@ import 'server-only'
 import { apiError, operations, type JsonSchema, type Operation } from '@/lib/agent-api'
 import { buildOpenApiDocument } from '@/lib/openapi'
 import db from './db'
-import { channelEnabled, checkAccess, getSettings, logRequest, readBody } from './agent-gateway'
+import { channelEnabled, checkAccess, getSettings, logRequest, readBody, requestOrigin } from './agent-gateway'
 import { failure, invokeOperation, type OperationResult } from './agent-operations'
 
 /** REST transport of the Agent Gateway, mounted at /api/v1. */
@@ -71,13 +71,13 @@ function health() {
 }
 
 export async function handleRestRequest(request: Request, segments: string[]): Promise<Response> {
-  const started = performance.now(), method = request.method.toUpperCase(), url = new URL(request.url)
+  const started = performance.now(), method = request.method.toUpperCase(), url = new URL(request.url), origin = requestOrigin(request)
   if (method === 'GET' && segments.length === 1 && segments[0] === 'health') return json(health())
 
   const settings = getSettings()
   if (method === 'GET' && segments.length === 1 && segments[0] === 'openapi.json') {
     if (!channelEnabled('rest', settings)) return json(failure(apiError('SERVICE_DISABLED', [], 'REST API is disabled')))
-    return Response.json(buildOpenApiDocument(url.origin), { headers: { 'Cache-Control': 'no-store' } })
+    return Response.json(buildOpenApiDocument(origin), { headers: { 'Cache-Control': 'no-store' } })
   }
 
   const { match, allowed } = route(method, segments)
@@ -94,7 +94,7 @@ export async function handleRestRequest(request: Request, segments: string[]): P
   } else {
     const input = match.op.method === 'GET' || match.op.method === 'DELETE' ? { ok: true as const, input: queryInput(url, match.op.input) } : await bodyInput(request, match.op, settings.maxRequestBytes)
     result = input.ok
-      ? invokeOperation({ key: access.key, operation: match.op.name, input: { ...input.input, ...match.params }, idempotencyKey: request.headers.get('idempotency-key'), origin: url.origin })
+      ? invokeOperation({ key: access.key, operation: match.op.name, input: { ...input.input, ...match.params }, idempotencyKey: request.headers.get('idempotency-key'), origin })
       : input.result
   }
   logRequest({ apiKeyId: access.ok ? access.key.id : access.keyId, channel: 'rest', operation, status: result.status, errorCode: result.errorCode, durationMs: performance.now() - started }, settings)

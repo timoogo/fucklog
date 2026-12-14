@@ -89,11 +89,13 @@ const hashKey = (key: string) => createHash('sha256').update(key).digest('hex')
 export type ApiKeyRecord = {
   id: number; userId: number; userEmail: string; name: string; keyPrefix: string; permissions: ApiPermission[]
   createdAt: number; expiresAt: number | null; revokedAt: number | null; lastUsedAt: number | null
+  state: 'active' | 'revoked' | 'expired'
 }
 type ApiKeyRow = { id: number; user_id: number; email: string; name: string; key_prefix: string; permissions: string; created_at: number; expires_at: number | null; revoked_at: number | null; last_used_at: number | null }
-const toRecord = (r: ApiKeyRow): ApiKeyRecord => ({
+const toRecord = (r: ApiKeyRow, now = Date.now()): ApiKeyRecord => ({
   id: r.id, userId: r.user_id, userEmail: r.email, name: r.name, keyPrefix: r.key_prefix, permissions: (JSON.parse(r.permissions) as string[]).filter(isApiPermission),
   createdAt: r.created_at, expiresAt: r.expires_at, revokedAt: r.revoked_at, lastUsedAt: r.last_used_at,
+  state: r.revoked_at !== null ? 'revoked' : r.expires_at !== null && r.expires_at <= now ? 'expired' : 'active',
 })
 const keySelect = 'SELECT api_keys.*, users.email FROM api_keys JOIN users ON users.id=api_keys.user_id'
 
@@ -113,10 +115,10 @@ export function createApiKey(input: NewApiKey, now = Date.now()): KeyCreation {
   const key = `${keyPrefix}${randomBytes(32).toString('base64url')}`
   const { lastInsertRowid } = db.prepare('INSERT INTO api_keys (user_id,name,key_prefix,key_hash,permissions,created_by,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?)')
     .run(input.userId, name, key.slice(0, 10), hashKey(key), JSON.stringify(permissions), input.createdBy, now, ttl ? now + ttl * 86400000 : null)
-  return { ok: true, key, record: toRecord(db.prepare(`${keySelect} WHERE api_keys.id=?`).get(lastInsertRowid) as ApiKeyRow) }
+  return { ok: true, key, record: toRecord(db.prepare(`${keySelect} WHERE api_keys.id=?`).get(lastInsertRowid) as ApiKeyRow, now) }
 }
 
-export const listApiKeys = () => (db.prepare(`${keySelect} ORDER BY api_keys.id DESC`).all() as ApiKeyRow[]).map(toRecord)
+export const listApiKeys = () => (db.prepare(`${keySelect} ORDER BY api_keys.id DESC`).all() as ApiKeyRow[]).map(row => toRecord(row))
 export function revokeApiKey(id: number, now = Date.now()) {
   return db.prepare('UPDATE api_keys SET revoked_at=? WHERE id=? AND revoked_at IS NULL').run(now, id).changes > 0
 }
@@ -143,11 +145,22 @@ export function rateLimited(keyId: number, settings = getSettings(), now = Date.
   return count >= settings.rateLimitPerMinute
 }
 
+/** Origin as the client addressed it (Host header), used for returned URLs and the origin check. */
+export function requestOrigin(request: Request) {
+  const url = new URL(request.url)
+  return `${url.protocol}//${request.headers.get('host') ?? url.host}`
+}
+/** Browsers send Origin on cross-site requests: only the page's own host may call the API from a browser (DNS rebinding protection). */
+function sameOrigin(request: Request) {
+  const origin = request.headers.get('origin')
+  if (!origin) return true
+  try { return new URL(origin).host === (request.headers.get('host') ?? new URL(request.url).host) } catch { return false }
+}
+
 /** Checks done once per HTTP request, before any operation: service switch, origin, key, rate limit. */
 export function checkAccess(channel: Channel, request: Request, settings = getSettings(), now = Date.now()): AccessResult {
   if (!channelEnabled(channel, settings)) return { ok: false, error: apiError('SERVICE_DISABLED', [], `${channel === 'rest' ? 'REST API' : 'MCP server'} is disabled`), keyId: null }
-  const origin = request.headers.get('origin')
-  if (origin && origin !== new URL(request.url).origin) return { ok: false, error: apiError('FORBIDDEN_ORIGIN'), keyId: null }
+  if (!sameOrigin(request)) return { ok: false, error: apiError('FORBIDDEN_ORIGIN'), keyId: null }
   const auth = authenticate(request.headers.get('authorization'), now)
   if (!auth.ok) return auth
   if (rateLimited(auth.key.id, settings, now)) return { ok: false, error: apiError('RATE_LIMITED'), keyId: auth.key.id, retryAfterSeconds: 60 }
