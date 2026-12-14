@@ -1,7 +1,7 @@
 export const routes = [
   { name: 'accueil', path: '/' },
   { name: 'dossiers', path: '/dossiers' },
-  { name: 'dossier', path: '/dossiers/remboursement-fantome' },
+  { name: 'dossier', path: '/dossiers/1-un-remboursement-promis-puis-le-grand-silence' },
   { name: 'données', path: '/data' },
   { name: 'carte', path: '/map' },
   { name: 'organisation', path: '/organisations/novatelecom' },
