@@ -167,3 +167,20 @@ Aucun sélecteur CSS ne cible ces attributs : le rendu visuel est identique.
 - **Message X** : texte préparé (`prepareXMessage`) et modifiable, limité à 256 caractères (280 moins le lien compté 23 et l'espace). Publication par l'intention `x.com/intent/post` : aucune API ni jeton X.
 
 **Conséquences et limites, à lever avant toute ouverture publique.** Pas de limitation des tentatives de connexion, pas de vérification d'adresse e-mail ni de réinitialisation de mot de passe, pas de chiffrement des pièces, pas de journal d'audit de la modération, base mono-machine. Le texte de méthodologie de l'observatoire (« les dates d'incident, de réponse et de résolution ne sont pas renseignées ») n'est plus exact : texte éditorial, laissé en l'état en attente d'arbitrage.
+
+## Agent Gateway — API REST et serveur MCP
+
+**Contexte.** Créer et compléter des dossiers depuis des scripts et des agents IA, sans dupliquer les règles métier ni affaiblir la confidentialité des dossiers.
+
+**Décisions.**
+
+- Conventions techniques en anglais pour tout le nouveau code (`case`, `evidence`, `event`, codes d'erreur, outils MCP, variables d'environnement). Les tables et colonnes existantes (`dossiers`, `organisations`, types d'événement `fait`, `demarche`…) sont conservées pour la compatibilité ; la correspondance est faite à la frontière de l'API (`lib/agent-api.ts`). Aucun renommage global.
+- Un service métier unique (`lib/server/cases.ts`) est extrait des server actions ; interface web, REST et MCP l'appellent tous. Les agents agissent toujours comme le propriétaire de la clé sans droit de modération, même si ce compte est administrateur.
+- Les schémas JSON de `lib/agent-api.ts` sont à la fois la source de validation et la documentation publiée (OpenAPI, outils MCP) : un seul endroit à maintenir. Validateur minimal écrit à la main pour le sous-ensemble utilisé.
+- **Aucune nouvelle dépendance.** Le serveur MCP (Streamable HTTP sans état, JSON-RPC, quatre méthodes) est écrit à la main : le SDK officiel apporte une pile HTTP et une validation redondantes pour un périmètre réduit. À reconsidérer si des fonctions avancées du protocole deviennent nécessaires (flux SSE, notifications serveur, OAuth).
+- Clés API : `fl_` + 32 octets aléatoires, seul le hachage SHA-256 est stocké (une clé aléatoire de 256 bits ne justifie pas un hachage lent). Liées à un compte actif, révocables, avec expiration et permissions granulaires.
+- Limitation de débit, idempotence et journal en SQLite : adaptés à une instance locale unique, sans service supplémentaire.
+- Interrupteurs : la passerelle est désactivée par défaut ; l'environnement peut forcer chaque service à « désactivé », l'administration ne peut pas passer outre. `/admin/debug` n'est activé par défaut qu'en développement.
+- `pnpm dev` et `pnpm start` écoutent sur `127.0.0.1` : aucune exposition réseau par défaut.
+
+**Conséquences.** Migration v2 purement additive (quatre tables), réversible en supprimant ces tables. Pas de limitation des échecs d'authentification par adresse IP, journal non infalsifiable, pas de chiffrement au repos : à traiter avant toute exposition publique. Intégration Muse non testée. Détails : `docs/agent-gateway.md`.

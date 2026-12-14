@@ -40,6 +40,12 @@ Tout nouveau compte créé depuis « Créer un compte » est contributeur ; un a
 
 Titre, description, organisme, catégorie, date de l'incident, ville, position arrondie (environ 10 km), type et date des démarches et réponses, et le fait que des pièces existent. Les pièces, les descriptions de la chronologie, l'adresse du contributeur, les brouillons et les dossiers en attente ou refusés ne sont jamais exposés. Ne saisir aucune information personnelle ni donnée réelle.
 
+## Agents et API
+
+Une API REST (`/api/v1`) et un serveur MCP (`/api/mcp`) permettent à des scripts et à des agents IA de créer et compléter des dossiers au nom d'un compte, en brouillon. Désactivés par défaut : connectez-vous en administrateur, puis **Administration → Agents et API** (`/admin/debug`) pour les activer et générer une clé. Le serveur n'écoute que sur `127.0.0.1`.
+
+Documentation technique (en anglais) : [`docs/agent-gateway.md`](docs/agent-gateway.md).
+
 ## Vérifications
 
 ```sh
