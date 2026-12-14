@@ -10,10 +10,11 @@ export type EventKind = 'fait' | 'demarche' | 'reponse' | 'resolution'
 export const eventKindLabels: Record<EventKind, string> = { fait: 'Fait', demarche: 'Démarche ou réclamation', reponse: 'Réponse de l’organisme', resolution: 'Résolution' }
 const isEventKind = (kind: string): kind is EventKind => Object.hasOwn(eventKindLabels, kind)
 
-type Result<T> = { ok: true; value: T } | { ok: false; error: string }
+/** `field` nomme le champ fautif pour les interfaces programmatiques ; `error` est le message affiché. */
+export type Result<T> = { ok: true; value: T } | { ok: false; error: string; field?: string }
 type Raw = Partial<Record<string, string>>
 
-export const slugify = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+export const slugify = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
 export function isIsoDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
@@ -27,18 +28,24 @@ const limits = { title: 200, description: 20000, organisation: 200, category: 10
 export function parseDossierInput(raw: Raw): Result<DossierInput> {
   const text = (key: string) => (raw[key] ?? '').trim()
   const value = { title: text('title'), description: text('description'), organisation: text('organisation'), category: text('category'), incident_date: text('incident_date'), city: text('city') }
-  for (const [key, max] of Object.entries(limits)) if (value[key as keyof typeof limits].length > max) return { ok: false, error: `Un champ dépasse ${max} caractères.` }
-  if (value.incident_date && !isIsoDate(value.incident_date)) return { ok: false, error: 'La date de l’incident est invalide.' }
+  for (const [key, max] of Object.entries(limits)) if (value[key as keyof typeof limits].length > max) return { ok: false, error: `Un champ dépasse ${max} caractères.`, field: key }
+  if (value.incident_date && !isIsoDate(value.incident_date)) return { ok: false, error: 'La date de l’incident est invalide.', field: 'incident_date' }
   const lat = text('latitude'), lon = text('longitude')
-  if (!!lat !== !!lon) return { ok: false, error: 'Indiquez la latitude et la longitude, ou aucune des deux.' }
+  if (!!lat !== !!lon) return { ok: false, error: 'Indiquez la latitude et la longitude, ou aucune des deux.', field: 'latitude' }
   const latitude = lat ? Number(lat) : null, longitude = lon ? Number(lon) : null
-  if ((latitude !== null && !(Math.abs(latitude) <= 90)) || (longitude !== null && !(Math.abs(longitude) <= 180))) return { ok: false, error: 'Les coordonnées sont invalides.' }
+  if ((latitude !== null && !(Math.abs(latitude) <= 90)) || (longitude !== null && !(Math.abs(longitude) <= 180))) return { ok: false, error: 'Les coordonnées sont invalides.', field: latitude !== null && !(Math.abs(latitude) <= 90) ? 'latitude' : 'longitude' }
   return { ok: true, value: { ...value, latitude, longitude } }
 }
 
 const required = [['title', 'le titre'], ['description', 'la description'], ['organisation', 'l’organisme'], ['category', 'la catégorie'], ['incident_date', 'la date']] as const
-export function missingForSubmission(d: Record<(typeof required)[number][0], string>) {
+export type RequiredField = (typeof required)[number][0]
+/** Libellés des champs requis manquants, pour l'interface. */
+export function missingForSubmission(d: Record<RequiredField, string>) {
   return required.filter(([key]) => !d[key].trim()).map(([, label]) => label)
+}
+/** Noms des champs requis manquants, pour les interfaces programmatiques. */
+export function missingFields(d: Record<RequiredField, string>): RequiredField[] {
+  return required.filter(([key]) => !d[key].trim()).map(([key]) => key)
 }
 
 export const ownerCanEdit = (status: string) => status === 'draft' || status === 'rejected'
@@ -53,7 +60,8 @@ export function moderationTarget(status: string, decision: string): DossierStatu
 
 export function parseEventInput(raw: Raw): Result<{ date: string; kind: EventKind; description: string }> {
   const date = (raw.date ?? '').trim(), kind = (raw.kind ?? '').trim(), description = (raw.description ?? '').trim()
-  if (!isIsoDate(date) || !isEventKind(kind) || !description || description.length > 5000) return { ok: false, error: 'Événement invalide : date, type et description sont requis.' }
+  const field = !isIsoDate(date) ? 'date' : !isEventKind(kind) ? 'kind' : !description || description.length > 5000 ? 'description' : null
+  if (field || !isEventKind(kind)) return { ok: false, error: 'Événement invalide : date, type et description sont requis.', field: field ?? 'kind' }
   return { ok: true, value: { date, kind, description } }
 }
 
