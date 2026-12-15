@@ -5,10 +5,9 @@ import { join } from 'node:path'
 import { randomBytes, scryptSync } from 'node:crypto'
 import { dossiers as demoDossiers } from '@/lib/demo-data'
 
-const dir = process.env.FUCKLOG_DATA_DIR || join(process.cwd(), '.local-data')
-mkdirSync(dir, { recursive: true, mode: 0o700 })
-const db = new DatabaseSync(join(dir, 'fucklog.sqlite'))
-db.exec(`PRAGMA busy_timeout=10000; PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;
+/** Creates the base tables of a new database (idempotent). */
+function createSchema(db: DatabaseSync) {
+  db.exec(`PRAGMA busy_timeout=10000; PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;
 CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE, password TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'user' CHECK(role IN ('user','admin')), active INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS dossiers (id INTEGER PRIMARY KEY, owner_id INTEGER NOT NULL REFERENCES users(id), title TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', organisation TEXT NOT NULL DEFAULT '', category TEXT NOT NULL DEFAULT '', incident_date TEXT NOT NULL DEFAULT '', city TEXT NOT NULL DEFAULT '', latitude REAL, longitude REAL, status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','submitted','published','rejected')), published_at TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
@@ -17,11 +16,14 @@ CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, dossier_id INTEGER NO
 CREATE TABLE IF NOT EXISTS organisations (name TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS categories (name TEXT PRIMARY KEY);
 `)
+}
 export function passwordHash(password: string) { const salt = randomBytes(16).toString('hex'); return `${salt}:${scryptSync(password, salt, 64).toString('hex')}` }
 
 // Comptes de test locaux (voir README). Jamais de compte réel.
-for (const [email, password, role] of [['admin@fucklog.local', 'FuckLog-local-2026!', 'admin'], ['test@fucklog.local', 'FuckLog-test-2026!', 'user']] as const) {
-  if (!db.prepare('SELECT id FROM users WHERE email = ?').get(email)) db.prepare('INSERT OR IGNORE INTO users (email,password,role) VALUES (?,?,?)').run(email, passwordHash(password), role)
+function createLocalAccounts(db: DatabaseSync) {
+  for (const [email, password, role] of [['admin@fucklog.local', 'FuckLog-local-2026!', 'admin'], ['test@fucklog.local', 'FuckLog-test-2026!', 'user']] as const) {
+    if (!db.prepare('SELECT id FROM users WHERE email = ?').get(email)) db.prepare('INSERT OR IGNORE INTO users (email,password,role) VALUES (?,?,?)').run(email, passwordHash(password), role)
+  }
 }
 
 const daysBefore = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) - days * 86400000).toISOString().slice(0, 10)
@@ -34,7 +36,7 @@ const defaultConsequences = ['Perte financière', 'Perte de temps', 'Privation d
  * organisations get an id, aliases, X handle and a review status; dossiers get the extended declaration and a `private` status;
  * evidence gets links, per-item visibility and anonymised versions. Existing rows are copied unchanged, evidence stays private.
  */
-function migrateDeclaration() {
+function migrateDeclaration(db: DatabaseSync) {
   db.exec(`CREATE TABLE organisations_v3 (id INTEGER PRIMARY KEY, name TEXT NOT NULL, aliases TEXT NOT NULL DEFAULT '[]', x_handle TEXT NOT NULL DEFAULT '', website TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'provisional' CHECK(status IN ('validated','provisional','rejected')), created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 INSERT INTO organisations_v3 (name,status) SELECT name,'validated' FROM organisations ORDER BY name;
@@ -76,7 +78,7 @@ CREATE UNIQUE INDEX evidence_one_version ON evidence (original_id) WHERE origina
  * Foreign keys are off during migrations (a PRAGMA has no effect inside a transaction): dropping a rebuilt table
  * must not cascade to its children. Each rebuild checks the references itself before committing.
  */
-function migrate() {
+function migrate(db: DatabaseSync) {
   db.exec('PRAGMA foreign_keys=OFF')
   db.exec('BEGIN IMMEDIATE')
   try {
@@ -108,7 +110,7 @@ CREATE TABLE IF NOT EXISTS idempotency_records (api_key_id INTEGER NOT NULL REFE
       db.exec('PRAGMA user_version = 2')
     }
     if (version < 3) {
-      migrateDeclaration()
+      migrateDeclaration(db)
       db.exec('PRAGMA user_version = 3')
     }
     db.exec('COMMIT')
@@ -119,8 +121,35 @@ CREATE TABLE IF NOT EXISTS idempotency_records (api_key_id INTEGER NOT NULL REFE
     db.exec('PRAGMA foreign_keys=ON')
   }
 }
-migrate()
-db.prepare('INSERT OR IGNORE INTO categories (name) VALUES (?)').run('Service public')
+let connection: DatabaseSync | undefined
+
+/**
+ * Opens the database on first use, never when the module is imported. `next build` imports every route: opening
+ * there would create, migrate or seed the developer's `.local-data/` database. During the build any access fails
+ * instead, which also catches a page that would bake private data into static HTML.
+ */
+function open(): DatabaseSync {
+  if (connection) return connection
+  if (process.env.NEXT_PHASE === 'phase-production-build') throw new Error('Database access during `next build` is not allowed: render this route dynamically.')
+  const dir = process.env.FUCKLOG_DATA_DIR || join(process.cwd(), '.local-data')
+  mkdirSync(dir, { recursive: true, mode: 0o700 })
+  const db = new DatabaseSync(join(dir, 'fucklog.sqlite'))
+  createSchema(db)
+  createLocalAccounts(db)
+  migrate(db)
+  db.prepare('INSERT OR IGNORE INTO categories (name) VALUES (?)').run('Service public')
+  connection = db
+  return db
+}
+
+/** The database, opened lazily (see `open`). Same API as `DatabaseSync`. */
+const db = new Proxy({} as DatabaseSync, {
+  get(_target, property) {
+    const target = open()
+    const value: unknown = Reflect.get(target, property, target)
+    return typeof value === 'function' ? value.bind(target) : value
+  },
+})
 
 /** Runs `run` in a write transaction; any error rolls it back. */
 export function transaction<T>(run: () => T): T {
