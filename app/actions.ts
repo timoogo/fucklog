@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import db, { passwordHash } from '@/lib/server/db'
 import { createSession, endSession, requireUser, verifyPassword, type User } from '@/lib/server/auth'
 import { missingForSubmission } from '@/lib/dossiers'
+import { getOrganisation, mergeOrganisations, rejectOrganisation, saveOrganisation, type OrganisationInput, type OrganisationStatus } from '@/lib/server/organisations'
 import { addEvent as addCaseEvent, CaseServiceError, createCase, getCase, moderateCase, removeEvent, submitCase, updateCase, type Actor } from '@/lib/server/cases'
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim()
@@ -117,4 +118,46 @@ export async function setUserRole(f: FormData) {
   db.prepare('DELETE FROM sessions WHERE user_id=?').run(id)
   refresh()
   redirect('/admin#utilisateurs')
+}
+
+// --- Organismes ---------------------------------------------------------------
+
+/** Runs an organisation operation as an administrator, then comes back to the list with a confirmation or the error. */
+async function onOrganisation(run: (actor: Actor) => string, anchor = '') {
+  const admin = await requireUser(true)
+  let message: string
+  try {
+    message = run(actorOf(admin))
+  } catch (error) {
+    if (error instanceof CaseServiceError) fail('/admin/organismes', error.message)
+    throw error
+  }
+  refresh()
+  redirect(`/admin/organismes?ok=${encodeURIComponent(message)}${anchor}`)
+}
+const organisationInput = (f: FormData): OrganisationInput => ({
+  name: str(f, 'name'), aliases: str(f, 'aliases').split(/[\n,]/), xHandle: str(f, 'x_handle'), website: str(f, 'website'), description: str(f, 'description'),
+  status: str(f, 'status') as OrganisationStatus,
+})
+
+export async function saveOrganisationForm(f: FormData) {
+  const id = str(f, 'id') ? positiveId(str(f, 'id')) : null
+  await onOrganisation(actor => { const saved = saveOrganisation(actor, id, organisationInput(f)); return `« ${saved.name} » ${id === null ? 'créé' : 'enregistré'}.` }, id === null ? '' : `#organisme-${id}`)
+}
+export async function validateOrganisationForm(f: FormData) {
+  const id = positiveId(str(f, 'id'))
+  await onOrganisation(actor => {
+    const current = getOrganisation(id)
+    if (!current) throw new CaseServiceError('NOT_FOUND', 'Organisme introuvable.')
+    saveOrganisation(actor, id, { name: current.name, aliases: current.aliases, xHandle: current.x_handle, website: current.website, description: current.description, status: 'validated' })
+    return `« ${current.name} » validé.`
+  }, `#organisme-${id}`)
+}
+export async function rejectOrganisationForm(f: FormData) {
+  const id = positiveId(str(f, 'id'))
+  await onOrganisation(actor => { rejectOrganisation(actor, id); return `« ${getOrganisation(id)?.name ?? ''} » rejeté. Ses dossiers sont conservés.` }, `#organisme-${id}`)
+}
+export async function mergeOrganisationsForm(f: FormData) {
+  const source = positiveId(str(f, 'id')), target = positiveId(str(f, 'target'))
+  await onOrganisation(actor => { const name = getOrganisation(source)?.name ?? ''; const merged = mergeOrganisations(actor, source, target); return `« ${name} » fusionné dans « ${merged.name} ».` }, `#organisme-${target}`)
 }
