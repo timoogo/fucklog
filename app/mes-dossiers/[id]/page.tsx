@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { requireUser } from '@/lib/server/auth'
 import db from '@/lib/server/db'
 import { referenceLists } from '@/lib/server/data'
+import { listOrganizations } from '@/lib/server/organisations'
 import { addEvent, addEvidence, deleteEvent, deleteEvidence, moderate, saveDossier, submitDossier } from '@/app/actions'
 import { AccountNav } from '@/components/account-nav'
 import { adminCanEdit, eventKindLabels, evidenceTypes, missingForSubmission, ownerCanEdit, slugify, statusLabels, type DossierStatus, type EventKind } from '@/lib/dossiers'
@@ -44,7 +45,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <label>Titre<input name="title" defaultValue={d.title} maxLength={200} disabled={!editable}/></label>
       <label>Description<textarea name="description" defaultValue={d.description} maxLength={20000} rows={8} disabled={!editable} aria-describedby="description-aide"/></label>
       <p id="description-aide" className="local-hint">Séparez les paragraphes par une ligne vide. N’indiquez aucun nom, adresse ou numéro personnel.</p>
-      <label>Organisme<input name="organisation" list="organismes" defaultValue={d.organisation} maxLength={200} disabled={!editable}/></label><datalist id="organismes">{refs.organisations.map(x => <option key={x} value={x}/>)}</datalist>
+      <label>Organisme<input name="organisation" list="organismes" defaultValue={d.organisation} maxLength={200} disabled={!editable}/></label><datalist id="organismes">{listOrganizations().map(x => <option key={x} value={x}/>)}</datalist>
       <label>Catégorie<input name="category" list="categories" defaultValue={d.category} maxLength={100} disabled={!editable}/></label><datalist id="categories">{refs.categories.map(x => <option key={x} value={x}/>)}</datalist>
       <label>Date de l’incident<input name="incident_date" type="date" defaultValue={d.incident_date} disabled={!editable}/></label>
       <label>Ville<input name="city" defaultValue={d.city} maxLength={120} disabled={!editable}/></label>

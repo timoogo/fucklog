@@ -3,9 +3,10 @@ import '@/test/server-env'
 import { describe, expect, it } from 'vitest'
 import db, { passwordHash } from '@/lib/server/db'
 import {
-  addEvent, addEvidence, CaseServiceError, createCase, getCase, getEvidenceFile, listCategories, listEvents, listEvidence, listOrganizations,
-  moderateCase, removeEvent, searchOwnCases, submitCase, updateCase, type Actor,
+  addEvent, addEvidence, addLink, CaseServiceError, createCase, finalizeCase, getCase, getEvidenceFile, listCategories, listEvents, listEvidence, listOrganizations,
+  moderateCase, removeEvent, removeEvidence, searchOwnCases, setEvidenceVisibility, submitCase, updateCase, type Actor,
 } from '@/lib/server/cases'
+import { proposeOrganisation } from '@/lib/server/organisations'
 
 function newUser(email: string, role: 'user' | 'admin' = 'user'): Actor {
   const { lastInsertRowid } = db.prepare('INSERT INTO users (email,password,role) VALUES (?,?,?)').run(email, passwordHash('password-test-local'), role)
@@ -85,8 +86,104 @@ describe('case service', () => {
   })
 
   it('lists reference data with accent-insensitive filtering', () => {
-    db.prepare('INSERT OR IGNORE INTO organisations (name) VALUES (?)').run('Régie fictive')
+    db.prepare("INSERT INTO organisations (name,status) VALUES (?,'validated')").run('Régie fictive')
     expect(listOrganizations('regie')).toEqual(['Régie fictive'])
     expect(listCategories()).toContain('Service public')
+  })
+})
+
+const text = (value: string) => new TextEncoder().encode(value)
+const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1])
+
+describe('declaration in steps', () => {
+  const organisation = proposeOrganisation(alice, { name: 'Organisme de la déclaration' }).organisation
+  const declaration = { organisation_id: String(organisation.id), category: 'Accessibilité', incident_date: '2026-12-01', location_type: 'digital', location_name: 'Appli fictive', title: 'Titre', description: 'Faits.' }
+
+  it('saves the extended fields and increments the revision on each save', () => {
+    const created = createCase(alice, {})
+    const saved = updateCase(alice, created.id, { ...declaration, incident_time: '08:15', keywords: ['appli', 'Appli'], steps_taken: 'Appel au service client.' }, { expectedRevision: created.revision })
+    expect(saved).toMatchObject({ organisation: 'Organisme de la déclaration', organisation_id: organisation.id, incident_time: '08:15', keywords: ['appli'], location_type: 'digital', revision: created.revision + 1 })
+  })
+
+  it('refuses a save based on an outdated revision, so another tab cannot be silently overwritten', () => {
+    const created = createCase(alice, {})
+    updateCase(alice, created.id, { title: 'Onglet A' }, { expectedRevision: 0 })
+    expect(code(() => updateCase(alice, created.id, { title: 'Onglet B' }, { expectedRevision: 0 }))).toBe('CONFLICT')
+    expect(getCase(alice, created.id).title).toBe('Onglet A')
+  })
+
+  it('keeps only consequences offered by the administration, plus those the dossier already had', () => {
+    const created = createCase(alice, {})
+    expect(updateCase(alice, created.id, { consequences: ['Perte de temps', 'Valeur inventée'] }).consequences).toEqual(['Perte de temps'])
+    db.prepare('DELETE FROM consequences WHERE name=?').run('Perte de temps')
+    expect(updateCase(alice, created.id, { consequences: ['Perte de temps'] }).consequences).toEqual(['Perte de temps'])
+    db.prepare('INSERT INTO consequences (name) VALUES (?)').run('Perte de temps')
+  })
+
+  it('finalizes a complete declaration into a private dossier: neither submitted nor published', () => {
+    const incomplete = createCase(alice, { title: 'Incomplet' })
+    try { finalizeCase(alice, incomplete.id); expect.unreachable() } catch (error) {
+      expect(error).toMatchObject({ code: 'INCOMPLETE_CASE' })
+      expect((error as CaseServiceError).details.map(d => d.field)).toEqual(['organisation_id', 'category', 'incident_date', 'location_type', 'description'])
+    }
+    const created = createCase(alice, declaration)
+    expect(finalizeCase(alice, created.id)).toMatchObject({ status: 'private', published_at: null })
+    expect(searchOwnCases(bob).map(c => c.id)).not.toContain(created.id)
+    expect(submitCase(alice, created.id).status).toBe('submitted')
+  })
+})
+
+describe('evidence privacy', () => {
+  it('accepts links and videos, private by default', () => {
+    const created = createCase(alice, {})
+    const link = addLink(alice, created.id, { url: 'https://exemple.test/article', name: '' })
+    const video = addEvidence(alice, created.id, { name: 'film.mp4', declaredType: 'video/mp4', content: new Uint8Array([0, 0, 0, 0x18, ...text('ftypmp42')]) })
+    expect(link).toMatchObject({ kind: 'link', name: 'exemple.test', visibility: 'private' })
+    expect(video).toMatchObject({ kind: 'file', mime: 'video/mp4', visibility: 'private' })
+    expect(code(() => addLink(alice, created.id, { url: 'javascript:alert(1)', name: '' }))).toBe('VALIDATION_ERROR')
+  })
+
+  it('attaches an anonymised version to an original, which stays private and cannot be made public', () => {
+    const created = createCase(alice, {})
+    const original = addEvidence(alice, created.id, { name: 'capture.png', declaredType: 'image/png', content: png })
+    setEvidenceVisibility(alice, created.id, original.id, 'public')
+    const version = addEvidence(alice, created.id, { name: 'capture-floutee.png', declaredType: 'image/png', content: png, originalId: original.id })
+    const files = listEvidence(alice, created.id)
+    expect(files.find(f => f.id === original.id)).toMatchObject({ visibility: 'private' })
+    expect(files.find(f => f.id === version.id)).toMatchObject({ original_id: original.id, visibility: 'private' })
+    expect(code(() => setEvidenceVisibility(alice, created.id, original.id, 'public'))).toBe('VALIDATION_ERROR')
+    setEvidenceVisibility(alice, created.id, version.id, 'public')
+    expect(code(() => addEvidence(alice, created.id, { name: 'v.png', declaredType: 'image/png', content: png, originalId: version.id }))).toBe('VALIDATION_ERROR')
+  })
+
+  it('replaces a file in place, which makes it private again', () => {
+    const created = createCase(alice, {})
+    const file = addEvidence(alice, created.id, { name: 'a.txt', declaredType: 'text/plain', content: text('a') })
+    setEvidenceVisibility(alice, created.id, file.id, 'public')
+    const replaced = addEvidence(alice, created.id, { name: 'b.txt', declaredType: 'text/plain', content: text('b'), replacesId: file.id })
+    expect(replaced).toMatchObject({ id: file.id, name: 'b.txt', visibility: 'private' })
+    expect(listEvidence(alice, created.id)).toHaveLength(1)
+  })
+
+  it('serves a file to the public only when it is marked public and its dossier is published', () => {
+    const created = createCase(alice, complete)
+    const kept = addEvidence(alice, created.id, { name: 'prive.txt', declaredType: 'text/plain', content: text('privé') })
+    const shared = addEvidence(alice, created.id, { name: 'public.txt', declaredType: 'text/plain', content: text('public') })
+    setEvidenceVisibility(alice, created.id, shared.id, 'public')
+    expect(code(() => getEvidenceFile(null, shared.id))).toBe('NOT_FOUND')
+    submitCase(alice, created.id)
+    moderateCase(admin, created.id, 'approve', '')
+    expect(getEvidenceFile(null, shared.id).name).toBe('public.txt')
+    expect(code(() => getEvidenceFile(null, kept.id))).toBe('NOT_FOUND')
+    expect(code(() => getEvidenceFile(bob, kept.id))).toBe('NOT_FOUND')
+    expect(getEvidenceFile(alice, kept.id).name).toBe('prive.txt')
+  })
+
+  it('removes an original together with its anonymised version', () => {
+    const created = createCase(alice, {})
+    const original = addEvidence(alice, created.id, { name: 'o.png', declaredType: 'image/png', content: png })
+    addEvidence(alice, created.id, { name: 'v.png', declaredType: 'image/png', content: png, originalId: original.id })
+    removeEvidence(alice, created.id, original.id)
+    expect(listEvidence(alice, created.id)).toEqual([])
   })
 })

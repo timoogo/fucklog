@@ -95,11 +95,11 @@ export async function moderate(f: FormData) {
   redirect('/admin?decision=1')
 }
 
-const referenceTable = (type: string) => { if (type !== 'organisations' && type !== 'categories') throw new Error('Référence invalide'); return type }
+const referenceTable = (type: string) => { if (type !== 'categories' && type !== 'consequences') throw new Error('Référence invalide'); return type }
 export async function addReference(f: FormData) {
   await requireUser(true)
-  const table = referenceTable(str(f, 'type')), name = str(f, 'name')
-  if (!name || name.length > 200) fail('/admin', 'Nom invalide (200 caractères maximum).')
+  const table = referenceTable(str(f, 'type')), name = str(f, 'name').replace(/\s+/g, ' ')
+  if (!name || name.length > 100) fail('/admin', 'Nom invalide (100 caractères maximum).')
   db.prepare(`INSERT OR IGNORE INTO ${table} (name) VALUES (?)`).run(name)
   refresh()
   redirect('/admin#referentiels')

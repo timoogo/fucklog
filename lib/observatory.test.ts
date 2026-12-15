@@ -7,7 +7,7 @@ function dossier(overrides: Partial<Dossier> = {}, geography: Partial<Dossier['g
     slug: 'exemple', organisation: 'NovaTélécom', initials: 'NT', organisationSlug: 'novatelecom', category: 'Télécommunications',
     title: 'Un remboursement promis', excerpt: 'Trois relances sans réponse.', publicationDate: '2026-11-12',
     incidentDate: null, firstResponseDate: null, resolutionDate: null, evidence: 'unavailable', statusHistory: [],
-    status: 'Sans réponse', supports: 0, fucks: 0, narrative: [], date: '12 novembre 2026', location: 'Lyon, France',
+    status: 'Sans réponse', supports: 0, fucks: 0, narrative: [], date: '12 novembre 2026', location: 'Lyon, France', keywords: [], consequences: [], evidenceCount: 0, publicEvidence: [], onlineService: null,
     ...overrides,
     geography: { country: 'France', region: 'Auvergne-Rhône-Alpes', city: 'Lyon', postalCode: '69001', latitude: 45.764, longitude: 4.836, precision: 'city', type: 'physical', ...geography },
   }

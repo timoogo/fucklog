@@ -78,7 +78,7 @@ const searchSchema: JsonSchema = {
   type: 'object', additionalProperties: false,
   properties: {
     query: { type: 'string', maxLength: 200, description: 'Text found in the title, description or organization.' },
-    status: { type: 'string', enum: ['draft', 'submitted', 'published', 'rejected'] },
+    status: { type: 'string', enum: ['draft', 'private', 'submitted', 'published', 'rejected'], description: 'private: declaration finalized in the web UI, not yet submitted.' },
     limit: { type: 'integer', minimum: 1, maximum: 200 },
   },
 }
@@ -200,7 +200,7 @@ export const toEventFields = (event: EventInput) => ({ date: event.date, kind: e
 
 export type CaseRow = { id: number; title: string; description: string; organisation: string; category: string; incident_date: string; city: string; latitude: number | null; longitude: number | null; status: string; moderation_note: string; published_at: string | null; created_at: string }
 export type EventRow = { id: number; date: string; kind: string; description: string }
-export type EvidenceRow = { id: number; name: string; mime: string; size: number }
+export type EvidenceRow = { id: number; name: string; mime: string; size: number; kind?: string; url?: string; visibility?: string }
 
 const requiredApiFields = [['title', 'title'], ['description', 'description'], ['organisation', 'organization'], ['category', 'category'], ['incident_date', 'incidentDate']] as const
 const slug = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
@@ -216,19 +216,19 @@ export function toCaseResource(row: CaseRow, origin: string) {
   }
 }
 export const toEventResource = (event: EventRow) => ({ id: event.id, type: toApiEventType(event.kind), date: event.date, description: event.description })
-export const toEvidenceResource = (file: EvidenceRow) => ({ id: file.id, fileName: file.name, mimeType: file.mime, sizeBytes: file.size })
+export const toEvidenceResource = (file: EvidenceRow) => ({ id: file.id, kind: file.kind ?? 'file', fileName: file.name, mimeType: file.mime, sizeBytes: file.size, url: file.url || null, visibility: file.visibility ?? 'private' })
 
 // --- Errors -----------------------------------------------------------------------
 
 export type ApiErrorCode =
   | 'VALIDATION_ERROR' | 'INVALID_JSON' | 'NOT_FOUND' | 'FORBIDDEN' | 'INVALID_TRANSITION' | 'INCOMPLETE_CASE' | 'UNSUPPORTED_FILE' | 'FILE_TOO_LARGE'
   | 'UNAUTHORIZED' | 'INVALID_API_KEY' | 'API_KEY_REVOKED' | 'API_KEY_EXPIRED' | 'INSUFFICIENT_PERMISSION' | 'RATE_LIMITED' | 'PAYLOAD_TOO_LARGE'
-  | 'SERVICE_DISABLED' | 'IDEMPOTENCY_CONFLICT' | 'FORBIDDEN_ORIGIN' | 'METHOD_NOT_ALLOWED' | 'INTERNAL_ERROR'
+  | 'SERVICE_DISABLED' | 'IDEMPOTENCY_CONFLICT' | 'CONFLICT' | 'FORBIDDEN_ORIGIN' | 'METHOD_NOT_ALLOWED' | 'INTERNAL_ERROR'
 
 export const errorStatus: Record<ApiErrorCode, number> = {
   VALIDATION_ERROR: 422, INVALID_JSON: 400, NOT_FOUND: 404, FORBIDDEN: 403, INVALID_TRANSITION: 409, INCOMPLETE_CASE: 422, UNSUPPORTED_FILE: 415, FILE_TOO_LARGE: 413,
   UNAUTHORIZED: 401, INVALID_API_KEY: 401, API_KEY_REVOKED: 401, API_KEY_EXPIRED: 401, INSUFFICIENT_PERMISSION: 403, RATE_LIMITED: 429, PAYLOAD_TOO_LARGE: 413,
-  SERVICE_DISABLED: 503, IDEMPOTENCY_CONFLICT: 409, FORBIDDEN_ORIGIN: 403, METHOD_NOT_ALLOWED: 405, INTERNAL_ERROR: 500,
+  SERVICE_DISABLED: 503, IDEMPOTENCY_CONFLICT: 409, CONFLICT: 409, FORBIDDEN_ORIGIN: 403, METHOD_NOT_ALLOWED: 405, INTERNAL_ERROR: 500,
 }
 
 /** English messages for agents. Business details keep the UI message of the service when there is one. */
@@ -237,7 +237,7 @@ export const errorMessages: Record<ApiErrorCode, string> = {
   INVALID_TRANSITION: 'Operation not allowed in the current case status', INCOMPLETE_CASE: 'Case is incomplete', UNSUPPORTED_FILE: 'Unsupported file type or content does not match its type',
   FILE_TOO_LARGE: 'File is empty or too large', UNAUTHORIZED: 'Missing API key: send Authorization: Bearer <key>', INVALID_API_KEY: 'Invalid API key',
   API_KEY_REVOKED: 'API key revoked', API_KEY_EXPIRED: 'API key expired', INSUFFICIENT_PERMISSION: 'API key lacks the required permission', RATE_LIMITED: 'Too many requests',
-  PAYLOAD_TOO_LARGE: 'Request body too large', SERVICE_DISABLED: 'Service disabled', IDEMPOTENCY_CONFLICT: 'Idempotency key already used with a different request',
+  PAYLOAD_TOO_LARGE: 'Request body too large', SERVICE_DISABLED: 'Service disabled', IDEMPOTENCY_CONFLICT: 'Idempotency key already used with a different request', CONFLICT: 'The case changed since it was read',
   FORBIDDEN_ORIGIN: 'Cross-origin requests are not allowed', METHOD_NOT_ALLOWED: 'Method not allowed', INTERNAL_ERROR: 'Internal error',
 }
 

@@ -26,8 +26,58 @@ for (const [email, password, role] of [['admin@fucklog.local', 'FuckLog-local-20
 
 const daysBefore = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) - days * 86400000).toISOString().slice(0, 10)
 
-/** Migrations versionnées par PRAGMA user_version. BEGIN IMMEDIATE sérialise les processus du build. */
+/** Consequences offered by default; administrators manage the list afterwards. */
+const defaultConsequences = ['Perte financière', 'Perte de temps', 'Privation d’un service', 'Stress ou anxiété', 'Atteinte à la santé', 'Atteinte aux données personnelles']
+
+/**
+ * v3 — declaration in steps. Rebuilds three tables (SQLite cannot alter a CHECK constraint or a column's nullability):
+ * organisations get an id, aliases, X handle and a review status; dossiers get the extended declaration and a `private` status;
+ * evidence gets links, per-item visibility and anonymised versions. Existing rows are copied unchanged, evidence stays private.
+ */
+function migrateDeclaration() {
+  db.exec(`CREATE TABLE organisations_v3 (id INTEGER PRIMARY KEY, name TEXT NOT NULL, aliases TEXT NOT NULL DEFAULT '[]', x_handle TEXT NOT NULL DEFAULT '', website TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'provisional' CHECK(status IN ('validated','provisional','rejected')), created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+INSERT INTO organisations_v3 (name,status) SELECT name,'validated' FROM organisations ORDER BY name;
+INSERT INTO organisations_v3 (name,status) SELECT DISTINCT organisation,'provisional' FROM dossiers WHERE organisation<>'' AND organisation NOT IN (SELECT name FROM organisations) ORDER BY organisation;
+DROP TABLE organisations;
+ALTER TABLE organisations_v3 RENAME TO organisations;
+CREATE TABLE IF NOT EXISTS consequences (name TEXT PRIMARY KEY);
+CREATE TABLE dossiers_v3 (id INTEGER PRIMARY KEY, owner_id INTEGER NOT NULL REFERENCES users(id), title TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
+  organisation TEXT NOT NULL DEFAULT '', organisation_id INTEGER REFERENCES organisations(id) ON DELETE SET NULL, category TEXT NOT NULL DEFAULT '', consequences TEXT NOT NULL DEFAULT '[]',
+  incident_date TEXT NOT NULL DEFAULT '', incident_time TEXT NOT NULL DEFAULT '',
+  location_type TEXT NOT NULL DEFAULT '' CHECK(location_type IN ('','physical','digital','other')), location_name TEXT NOT NULL DEFAULT '', location_address TEXT NOT NULL DEFAULT '',
+  location_url TEXT NOT NULL DEFAULT '', location_note TEXT NOT NULL DEFAULT '', city TEXT NOT NULL DEFAULT '', latitude REAL, longitude REAL,
+  consequences_detail TEXT NOT NULL DEFAULT '', expectations TEXT NOT NULL DEFAULT '', steps_taken TEXT NOT NULL DEFAULT '', keywords TEXT NOT NULL DEFAULT '[]',
+  status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','private','submitted','published','rejected')), moderation_note TEXT NOT NULL DEFAULT '',
+  revision INTEGER NOT NULL DEFAULT 0, published_at TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+INSERT INTO dossiers_v3 (id,owner_id,title,description,organisation,organisation_id,category,incident_date,location_type,city,latitude,longitude,status,moderation_note,published_at,created_at,updated_at)
+  SELECT d.id,d.owner_id,d.title,d.description,d.organisation,(SELECT o.id FROM organisations o WHERE o.name=d.organisation),d.category,d.incident_date,
+    CASE WHEN d.city<>'' THEN 'physical' ELSE '' END,d.city,d.latitude,d.longitude,d.status,d.moderation_note,d.published_at,d.created_at,d.created_at FROM dossiers d;
+DROP TABLE dossiers;
+ALTER TABLE dossiers_v3 RENAME TO dossiers;
+CREATE INDEX dossiers_owner ON dossiers (owner_id);
+CREATE INDEX dossiers_organisation ON dossiers (organisation_id);
+CREATE TABLE evidence_v3 (id INTEGER PRIMARY KEY, dossier_id INTEGER NOT NULL REFERENCES dossiers(id) ON DELETE CASCADE, kind TEXT NOT NULL DEFAULT 'file' CHECK(kind IN ('file','link')),
+  name TEXT NOT NULL, mime TEXT NOT NULL DEFAULT '', content BLOB, url TEXT NOT NULL DEFAULT '', visibility TEXT NOT NULL DEFAULT 'private' CHECK(visibility IN ('private','public')),
+  original_id INTEGER REFERENCES evidence(id) ON DELETE CASCADE, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CHECK((kind='file' AND content IS NOT NULL) OR (kind='link' AND url<>'')));
+INSERT INTO evidence_v3 (id,dossier_id,name,mime,content) SELECT id,dossier_id,name,mime,content FROM evidence;
+DROP TABLE evidence;
+ALTER TABLE evidence_v3 RENAME TO evidence;
+CREATE INDEX evidence_dossier ON evidence (dossier_id);
+CREATE UNIQUE INDEX evidence_one_version ON evidence (original_id) WHERE original_id IS NOT NULL;`)
+  for (const name of defaultConsequences) db.prepare('INSERT OR IGNORE INTO consequences (name) VALUES (?)').run(name)
+  const violations = db.prepare('PRAGMA foreign_key_check').all()
+  if (violations.length) throw new Error(`Migration v3 : ${violations.length} référence(s) invalide(s)`)
+}
+
+/**
+ * Migrations versionnées par PRAGMA user_version. BEGIN IMMEDIATE sérialise les processus du build.
+ * Foreign keys are off during migrations (a PRAGMA has no effect inside a transaction): dropping a rebuilt table
+ * must not cascade to its children. Each rebuild checks the references itself before committing.
+ */
 function migrate() {
+  db.exec('PRAGMA foreign_keys=OFF')
   db.exec('BEGIN IMMEDIATE')
   try {
     const { user_version: version } = db.prepare('PRAGMA user_version').get() as { user_version: number }
@@ -57,12 +107,31 @@ CREATE INDEX IF NOT EXISTS api_request_log_time ON api_request_log (created_at);
 CREATE TABLE IF NOT EXISTS idempotency_records (api_key_id INTEGER NOT NULL REFERENCES api_keys(id) ON DELETE CASCADE, idempotency_key TEXT NOT NULL, operation TEXT NOT NULL, request_hash TEXT NOT NULL, response_status INTEGER, response_body TEXT, created_at INTEGER NOT NULL, PRIMARY KEY (api_key_id, idempotency_key));`)
       db.exec('PRAGMA user_version = 2')
     }
+    if (version < 3) {
+      migrateDeclaration()
+      db.exec('PRAGMA user_version = 3')
+    }
     db.exec('COMMIT')
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  } finally {
+    db.exec('PRAGMA foreign_keys=ON')
+  }
+}
+migrate()
+db.prepare('INSERT OR IGNORE INTO categories (name) VALUES (?)').run('Service public')
+
+/** Runs `run` in a write transaction; any error rolls it back. */
+export function transaction<T>(run: () => T): T {
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    const result = run()
+    db.exec('COMMIT')
+    return result
   } catch (error) {
     db.exec('ROLLBACK')
     throw error
   }
 }
-migrate()
-db.prepare('INSERT OR IGNORE INTO categories (name) VALUES (?)').run('Service public')
 export default db

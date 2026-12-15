@@ -5,9 +5,16 @@ export type Dossier = {
   evidence: 'available' | 'unavailable' | 'unknown'; statusHistory: { status: string; date: string | null }[];
   status: string; supports: number; fucks: number; narrative: string[];
   date: string; location: string;
+  /** Mots-clés et conséquences déclarés, relus par la modération. */
+  keywords: string[]; consequences: string[];
+  /** Nombre total de justificatifs (privés compris) et justificatifs explicitement rendus publics. */
+  evidenceCount: number; publicEvidence: PublicEvidence[];
+  /** Service en ligne concerné, pour une localisation numérique. */
+  onlineService: { name: string; url: string | null } | null;
 }
+export type PublicEvidence = { id: number; kind: 'file' | 'link'; name: string; mime: string; url: string }
 
-type DemoDossier = Omit<Dossier, 'date' | 'location' | 'incidentDate' | 'firstResponseDate' | 'resolutionDate' | 'evidence' | 'statusHistory'>
+type DemoDossier = Omit<Dossier, 'date' | 'location' | 'incidentDate' | 'firstResponseDate' | 'resolutionDate' | 'evidence' | 'statusHistory' | 'keywords' | 'consequences' | 'evidenceCount' | 'publicEvidence' | 'onlineService'>
 const examples: DemoDossier[] = [
   { slug: 'remboursement-fantome', organisation: 'NovaTélécom', initials: 'NT', organisationSlug: 'novatelecom', category: 'Télécommunications', title: 'Un remboursement promis, puis le grand silence', excerpt: 'Trois mois, quatre relances et toujours aucune trace du remboursement annoncé après une résiliation.', publicationDate: '2026-11-12', geography: { country: 'France', region: 'Auvergne-Rhône-Alpes', city: 'Lyon', postalCode: null, latitude: 45.76, longitude: 4.84, precision: 'city', type: 'physical' }, status: 'Sans réponse', supports: 128, fucks: 43, narrative: ['Après la résiliation de mon abonnement, un remboursement m’a été annoncé par le service client. Trois mois plus tard, malgré plusieurs relances, aucune somme n’a été reçue.', 'Ce dossier est un exemple fictif créé pour illustrer le fonctionnement de FuckLog. Il ne décrit pas un événement réel.'] },
   { slug: 'colis-en-balade', organisation: 'Colis Express', initials: 'CE', organisationSlug: 'colis-express', category: 'Livraison', title: 'Mon colis a vu plus de pays que moi', excerpt: 'Un colis déclaré livré qui ne l’a jamais été, et un service client qui tourne en boucle.', publicationDate: '2026-11-08', geography: { country: 'France', region: 'Pays de la Loire', city: 'Nantes', postalCode: null, latitude: 47.22, longitude: -1.55, precision: 'city', type: 'physical' }, status: 'Réponse reçue', supports: 96, fucks: 38, narrative: ['Le suivi indiquait une livraison effectuée, mais aucun colis ne m’a été remis. Les demandes de recherche sont restées sans résultat concret.', 'Ce dossier est un exemple fictif créé pour illustrer le fonctionnement de FuckLog. Il ne décrit pas un événement réel.'] },
@@ -16,5 +23,5 @@ const examples: DemoDossier[] = [
 ]
 
 export const formatDate = (date: string) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))
-export const dossiers: Dossier[] = examples.map(item => ({ ...item, incidentDate: null, firstResponseDate: null, resolutionDate: null, evidence: 'unavailable', statusHistory: [], date: formatDate(item.publicationDate), location: [item.geography.city, item.geography.country].filter(Boolean).join(', ') || 'Lieu non renseigné' }))
+export const dossiers: Dossier[] = examples.map(item => ({ ...item, keywords: [], consequences: [], evidenceCount: 0, publicEvidence: [], onlineService: null, incidentDate: null, firstResponseDate: null, resolutionDate: null, evidence: 'unavailable', statusHistory: [], date: formatDate(item.publicationDate), location: [item.geography.city, item.geography.country].filter(Boolean).join(', ') || 'Lieu non renseigné' }))
 export const categories = Array.from(new Set(dossiers.map(d => d.category)))

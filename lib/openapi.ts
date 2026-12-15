@@ -23,7 +23,7 @@ const errorEnvelope = {
 const caseResource = {
   type: 'object',
   properties: {
-    id: { type: 'integer' }, status: { type: 'string', enum: ['draft', 'submitted', 'published', 'rejected'] },
+    id: { type: 'integer' }, status: { type: 'string', enum: ['draft', 'private', 'submitted', 'published', 'rejected'] },
     title: { type: 'string' }, description: { type: 'string' }, organization: { type: 'string' }, category: { type: 'string' },
     incidentDate: { type: ['string', 'null'], format: 'date' },
     location: { type: 'object', properties: { city: { type: ['string', 'null'] }, latitude: { type: ['number', 'null'] }, longitude: { type: ['number', 'null'] } } },
@@ -35,7 +35,7 @@ const caseResource = {
   },
 }
 const eventResource = { type: 'object', properties: { id: { type: 'integer' }, type: { type: 'string', enum: ['fact', 'complaint', 'response', 'resolution'] }, date: { type: 'string', format: 'date' }, description: { type: 'string' } } }
-const evidenceResource = { type: 'object', properties: { id: { type: 'integer' }, fileName: { type: 'string' }, mimeType: { type: 'string' }, sizeBytes: { type: 'integer' } } }
+const evidenceResource = { type: 'object', properties: { id: { type: 'integer' }, kind: { type: 'string', enum: ['file', 'link'] }, fileName: { type: 'string' }, mimeType: { type: 'string' }, sizeBytes: { type: 'integer' }, url: { type: ['string', 'null'], description: 'Target of a link; null for a file.' }, visibility: { type: 'string', enum: ['private', 'public'], description: 'Private by default; only the owner can make an item public, from the web UI.' } } }
 
 const responses: Record<string, Record<string, unknown>> = {
   list_organizations: { organizations: { type: 'array', items: { type: 'string' } } },
