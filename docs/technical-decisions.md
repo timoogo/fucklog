@@ -203,3 +203,11 @@ Aucun sélecteur CSS ne cible ces attributs : le rendu visuel est identique.
 - **Aucune nouvelle dépendance.**
 
 **Conséquences et limites.** Les pièces (vidéos comprises) restent non chiffrées en base. Le texte de méthodologie de l'observatoire n'a pas été modifié (texte éditorial). Les dossiers antérieurs n'ont ni conséquences ni mots-clés. La sauvegarde de dernière chance à la fermeture de l'onglet peut arriver après le rechargement d'un autre onglet : le conflit est alors signalé et l'utilisateur choisit la version à garder.
+
+## TIM-173 — Nettoyage des styles et pied de page global
+
+**Contexte.** Harmoniser les styles autour de Tailwind, supprimer le CSS mort, rendre `WordRepeat` autonome et ajouter un pied de page commun à toutes les pages.
+
+**Décisions.**
+
+- **Dépendances retirées** : `@base-ui/react` et `class-variance-authority` ne servaient qu'à `components/ui/button.tsx`, composant généré par shadcn et importé nulle part ; `tw-animate-css` n'était utilisé par aucune classe. Retirer le composant, l'import et les trois paquets réduit l'installation et la surface de mise à jour sans changer le rendu. À réinstaller si un composant shadcn qui en dépend est ajouté.
