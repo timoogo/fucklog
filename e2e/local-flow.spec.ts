@@ -21,37 +21,61 @@ test('parcours complet : inscription, dossier, preuves, soumission, modération,
   await login(page, email, password)
   await expect(page).toHaveURL(/\/mes-dossiers$/)
 
-  // 3. Dossier : brouillon incomplet, puis complété
+  // 3. Déclaration en étapes : organisme inconnu, créé provisoire (X n'est pas configuré en test et ne bloque pas)
   await page.getByRole('button', { name: 'CRÉER UN DOSSIER' }).click()
-  await page.getByLabel('Titre').fill(title)
-  await Promise.all([post(page), page.getByRole('button', { name: 'ENREGISTRER', exact: true }).click()])
-  await expect(page.locator('.local-notice[role=status]')).toHaveText('Dossier enregistré.')
-  await page.getByRole('button', { name: 'SOUMETTRE À LA MODÉRATION' }).click()
-  await expect(page.locator('.local-notice[role=alert]')).toContainText('la description, l’organisme, la catégorie, la date')
+  await expect(page).toHaveURL(/\/mes-dossiers\/\d+$/)
+  const caseUrl = page.url()
+  await page.getByLabel(/Rechercher l’organisme concerné/).fill('Organisme de test')
+  await expect(page.getByText('Aucun organisme connu ne correspond.')).toBeVisible()
+  await page.getByRole('button', { name: /sur X/ }).click()
+  await expect(page.getByText('La recherche sur X est indisponible pour le moment.')).toBeVisible()
+  await page.getByRole('button', { name: 'Créer un organisme provisoire et continuer' }).click()
+  await expect(page.getByText(/Organisme provisoire, en attente de vérification/)).toBeVisible()
 
-  await page.getByLabel('Description', { exact: true }).fill('Récit fictif destiné aux tests.\n\nSecond paragraphe fictif.')
-  await page.getByLabel('Organisme', { exact: true }).fill('Organisme de test')
-  await page.getByLabel('Catégorie').fill('Service public')
+  await page.getByRole('button', { name: 'Incident', exact: true }).click() // bouton « suivant » de l'étape
+  await expect(page.getByRole('heading', { level: 2, name: 'Incident' })).toBeFocused()
+  await page.getByLabel('Catégorie principale').selectOption({ index: 1 })
+  await page.getByLabel('Perte de temps').check()
   await page.getByLabel('Date de l’incident').fill('2026-01-02')
-  await page.getByLabel('Ville').fill('Paris')
+  await page.getByLabel('Lieu physique').check()
+  await page.getByLabel(/^Ville/).fill('Paris')
   await page.getByLabel('Latitude').fill('48.8566')
   await page.getByLabel('Longitude').fill('2.3522')
-  await Promise.all([post(page), page.getByRole('button', { name: 'ENREGISTRER', exact: true }).click()])
-  await expect(page.getByLabel('Titre')).toHaveValue(title)
+
+  await page.getByRole('navigation', { name: 'Étapes de la déclaration' }).getByRole('button', { name: /Récit/ }).click()
+  await page.getByLabel(/^Titre/).fill(title)
+  await page.getByLabel(/^Description des faits/).fill('Récit fictif destiné aux tests.\n\nSecond paragraphe fictif.')
+  await page.getByLabel('Nouveau mot-clé').fill('guichet')
+  await page.getByLabel('Nouveau mot-clé').press('Enter')
+  await expect(page.getByText(/Brouillon enregistré à/)).toBeVisible()
+
+  // Reprise : après rechargement, le brouillon et l'étape sont conservés
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 2, name: 'Récit' })).toBeVisible()
+  await expect(page.getByLabel(/^Titre/)).toHaveValue(title)
 
   // 4. Preuves : un faux PNG est refusé, un texte est accepté et reste privé
-  await page.locator('input[type=file]').setInputFiles({ name: 'faux.png', mimeType: 'image/png', buffer: Buffer.from('<svg onload=alert(1)>') })
-  await Promise.all([post(page), page.getByRole('button', { name: 'AJOUTER LA PREUVE' }).click()])
-  await expect(page.locator('.local-notice[role=alert]')).toContainText('Fichier refusé')
-  await page.locator('input[type=file]').setInputFiles({ name: 'preuve.txt', mimeType: 'text/plain', buffer: Buffer.from('pièce privée') })
-  await Promise.all([post(page), page.getByRole('button', { name: 'AJOUTER LA PREUVE' }).click()])
-  const link = page.getByRole('link', { name: 'preuve.txt' })
-  await expect(link).toBeVisible()
-  const href = await link.getAttribute('href')
+  await page.getByRole('navigation', { name: 'Étapes de la déclaration' }).getByRole('button', { name: /Preuves/ }).click()
+  await page.getByLabel('Choisir des fichiers').setInputFiles({ name: 'faux.png', mimeType: 'image/png', buffer: Buffer.from('<svg onload=alert(1)>') })
+  await expect(page.getByRole('alert').filter({ hasText: 'Fichier refusé' })).toBeVisible()
+  await page.getByRole('button', { name: 'Abandonner l’envoi de faux.png' }).click()
+  await page.getByLabel('Choisir des fichiers').setInputFiles({ name: 'preuve.txt', mimeType: 'text/plain', buffer: Buffer.from('pièce privée') })
+  await expect(page.getByLabel('Visibilité de « preuve.txt »')).toHaveValue('private')
+  const href = await page.getByRole('link', { name: 'Télécharger' }).getAttribute('href')
   if (!href) throw new Error('Lien de preuve absent')
   const anonymous = await browser.newContext()
   expect((await anonymous.request.get(new URL(href, page.url()).toString())).status()).toBe(401)
   await anonymous.close()
+
+  // 5. Validation : le dossier est constitué en privé, sans publication
+  await page.getByRole('navigation', { name: 'Étapes de la déclaration' }).getByRole('button', { name: /Validation/ }).click()
+  await expect(page.getByRole('heading', { level: 3, name: 'Organisme' })).toBeVisible()
+  await page.getByRole('button', { name: 'Finaliser le dossier' }).click()
+  await expect(page.getByText('Votre dossier est constitué.')).toBeVisible()
+  await page.goto('/dossiers')
+  await expect(page.getByText(title)).toHaveCount(0)
+  await page.goto(caseUrl)
+  await expect(page.getByText('Statut :')).toContainText('Dossier privé')
 
   // Chronologie : démarche et réponse de l'organisme
   for (const [date, kind, text] of [['2026-01-05', 'Démarche ou réclamation', privateNote], ['2026-01-20', 'Réponse de l’organisme', 'Réponse fictive']] as const) {
@@ -62,10 +86,11 @@ test('parcours complet : inscription, dossier, preuves, soumission, modération,
     await expect(page.getByText(text)).toBeVisible()
   }
 
-  // 5. Soumission : le dossier n'est plus modifiable
+  // Soumission, sur demande explicite : le dossier n'est plus modifiable
   await page.getByRole('button', { name: 'SOUMETTRE À LA MODÉRATION' }).click()
   await expect(page.locator('.local-notice[role=status]')).toContainText('Dossier soumis')
-  await expect(page.getByLabel('Titre')).toBeDisabled()
+  await expect(page.getByRole('navigation', { name: 'Étapes de la déclaration' })).toHaveCount(0)
+  await expect(page.getByText('Le dossier est en cours d’examen et n’est plus modifiable.')).toBeVisible()
   await page.getByRole('button', { name: 'SE DÉCONNECTER' }).click()
   await expect(page).toHaveURL(/\/$/)
 

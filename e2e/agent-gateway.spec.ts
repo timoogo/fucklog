@@ -85,6 +85,7 @@ test('agent gateway: key, REST, MCP, personal space, revocation and global switc
   await expect(own.getByRole('link', { name: restTitle })).toBeVisible()
   await own.getByRole('link', { name: mcpTitle }).click()
   await expect(own.getByText('Réclamation fictive envoyée.')).toBeVisible()
+  await own.getByRole('navigation', { name: 'Étapes de la déclaration' }).getByRole('button', { name: /Validation/ }).click()
   await expect(own.getByRole('link', { name: 'constat.txt' })).toBeVisible()
   await own.goto('/dossiers')
   await expect(own.getByText(restTitle)).toHaveCount(0)
