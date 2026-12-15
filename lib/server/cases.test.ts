@@ -134,6 +134,12 @@ describe('declaration in steps', () => {
 })
 
 describe('evidence privacy', () => {
+  it('returns plain objects, which React can pass to client components', () => {
+    const { id } = createCase(alice, {})
+    const added = addEvidence(alice, id, { name: 'note.txt', declaredType: 'text/plain', content: new TextEncoder().encode('texte') })
+    for (const item of [added, ...listEvidence(alice, id)]) expect(Object.getPrototypeOf(item)).toBe(Object.prototype)
+  })
+
   it('accepts links and videos, private by default', () => {
     const created = createCase(alice, {})
     const link = addLink(alice, created.id, { url: 'https://exemple.test/article', name: '' })

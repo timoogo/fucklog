@@ -208,14 +208,16 @@ export function removeEvent(actor: Actor, caseId: number, eventId: number): void
 // --- Evidence ----------------------------------------------------------------
 
 const evidenceColumns = "id,kind,name,mime,COALESCE(length(content),0) AS size,url,visibility,original_id,created_at"
+/** node:sqlite rows have a null prototype, which React refuses to pass to client components: copy them into plain objects. */
+const plain = (row: object) => ({ ...row }) as EvidenceRecord
 export function listEvidence(actor: Actor, caseId: number): EvidenceRecord[] {
   getCase(actor, caseId)
-  return db.prepare(`SELECT ${evidenceColumns} FROM evidence WHERE dossier_id=? ORDER BY COALESCE(original_id,id),id`).all(caseId) as EvidenceRecord[]
+  return db.prepare(`SELECT ${evidenceColumns} FROM evidence WHERE dossier_id=? ORDER BY COALESCE(original_id,id),id`).all(caseId).map(plain)
 }
 function evidenceOf(caseId: number, evidenceId: number | undefined) {
   const item = evidenceId === undefined ? undefined : db.prepare(`SELECT ${evidenceColumns} FROM evidence WHERE id=? AND dossier_id=?`).get(evidenceId, caseId) as EvidenceRecord | undefined
   if (!item) throw new CaseServiceError('NOT_FOUND', 'Pièce introuvable.')
-  return item
+  return plain(item)
 }
 const hasVersion = (evidenceId: number) => !!db.prepare('SELECT 1 FROM evidence WHERE original_id=?').get(evidenceId)
 const fileName = (name: string) => name.replace(/[\\/\u0000-\u001f]/g, '_').trim().slice(0, 200)
