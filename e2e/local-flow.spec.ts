@@ -117,12 +117,20 @@ test('parcours complet : inscription, dossier, preuves, soumission, modération,
   }
   await page.goto(`/dossiers?statut=${encodeURIComponent('Réponse reçue')}&q=${stamp}`)
   await expect(page.getByText(title).first()).toBeVisible()
+  // Mots-clés et conséquences servent de filtres et de ventilations
+  await page.goto(`/dossiers?motcle=Guichet&consequence=${encodeURIComponent('Perte de temps')}&q=${stamp}`)
+  await expect(page.getByText(title).first()).toBeVisible()
+  await page.goto(`/data?q=${stamp}`)
+  await expect(page.getByRole('heading', { name: 'Par mot-clé' })).toBeVisible()
+  await expect(page.getByRole('link', { name: /guichet/ }).first()).toBeVisible()
 
   // Page publique : ni pièce, ni description privée, ni adresse du contributeur
   await page.goto('/dossiers')
   await page.getByRole('link', { name: new RegExp(title) }).first().click()
   await expect(page.getByRole('heading', { level: 1 })).toContainText(title)
   await expect(page.getByText('Second paragraphe fictif.')).toBeVisible()
+  await expect(page.getByRole('link', { name: '#guichet' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Perte de temps' })).toBeVisible()
   await expect(page.getByText(/Réponse de l’organisme/)).toBeVisible()
   for (const secret of [privateNote, 'preuve.txt', email]) await expect(page.getByText(secret)).toHaveCount(0)
 

@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { ArrowDownRight, ArrowUpRight } from 'lucide-react'
+import { DossierTags, evidenceLabel } from '@/components/dossier-tags'
 import type { Dossier } from '@/lib/demo-data'
 import { filterUrl, type Filters } from '@/lib/observatory'
 
@@ -8,7 +9,7 @@ export function ViewHeading({ eyebrow, title, description, aside }: { eyebrow: s
 }
 export function DossierList({ items, compact = false }: { items: Dossier[]; compact?: boolean }) {
  if (!items.length) return <p className="empty-result">Aucun dossier ne correspond à cette sélection. Modifiez les filtres pour élargir la recherche.</p>
- return <div className={compact ? 'case-list compact' : 'case-list'}>{items.map((d, index) => <article className="case-row" key={d.slug}><span className="case-number">{String(index + 1).padStart(2, '0')}</span><div className="case-main"><div className="case-overline"><Link href={`/organisations/${d.organisationSlug}`}>{d.organisation}</Link><span>{d.category}</span></div><Link href={`/dossiers/${d.slug}`} className="case-title">{d.title} <ArrowUpRight size={20}/></Link>{!compact && <p>{d.excerpt}</p>}<div className="case-row-meta"><span>{d.date}</span><span>{d.location}</span><span>{d.supports} soutiens</span><span>{d.fucks} expériences similaires</span></div></div><span className="case-status">{d.status}</span></article>)}</div>
+ return <div className={compact ? 'case-list compact' : 'case-list'}>{items.map((d, index) => <article className="case-row" key={d.slug}><span className="case-number">{String(index + 1).padStart(2, '0')}</span><div className="case-main"><div className="case-overline"><Link href={`/organisations/${d.organisationSlug}`}>{d.organisation}</Link><span>{d.category}</span></div><Link href={`/dossiers/${d.slug}`} className="case-title">{d.title} <ArrowUpRight size={20}/></Link>{!compact && <p>{d.excerpt}</p>}{!compact && <DossierTags dossier={d} limit={4}/>}<div className="case-row-meta"><span>{d.date}</span><span>{d.location}</span>{evidenceLabel(d) && <span>{evidenceLabel(d)}</span>}<span>{d.supports} soutiens</span><span>{d.fucks} expériences similaires</span></div></div><span className="case-status">{d.status}</span></article>)}</div>
 }
 export function ObservatoryLanding({ items, filters }: {items: Dossier[]; filters: Filters}) {
  const supports = items.reduce((sum,d) => sum + d.supports, 0)
