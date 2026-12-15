@@ -1,6 +1,9 @@
 import Link from 'next/link'
 import type { Dossier } from '@/lib/demo-data'
-import '@/app/dossier-tags.css'
+import { cn } from '@/lib/utils'
+
+const list = 'flex flex-wrap gap-1.5'
+const tag = 'inline-block border border-foreground bg-background px-[7px] py-[3px] font-mono text-[13px] leading-[1.3] font-bold text-foreground hover:underline hover:underline-offset-3'
 
 /**
  * Conséquences et mots-clés d'un dossier, chacun lié à la sélection filtrée correspondante.
@@ -9,9 +12,9 @@ import '@/app/dossier-tags.css'
 export function DossierTags({ dossier, limit }: { dossier: Pick<Dossier, 'keywords' | 'consequences'>; limit?: number }) {
   const consequences = dossier.consequences.slice(0, limit), keywords = dossier.keywords.slice(0, limit)
   if (!consequences.length && !keywords.length) return null
-  return <div className="dossier-tags">
-    {consequences.length > 0 && <ul aria-label="Conséquences">{consequences.map(c => <li key={c}><Link href={`/dossiers?consequence=${encodeURIComponent(c)}`} className="dossier-tag dossier-tag-consequence">{c}</Link></li>)}</ul>}
-    {keywords.length > 0 && <ul aria-label="Mots-clés">{keywords.map(k => <li key={k}><Link href={`/dossiers?motcle=${encodeURIComponent(k)}`} className="dossier-tag">#{k}</Link></li>)}</ul>}
+  return <div className="mt-3.5 flex flex-wrap gap-x-3.5 gap-y-2">
+    {consequences.length > 0 && <ul aria-label="Conséquences" className={list}>{consequences.map(c => <li key={c}><Link href={`/dossiers?consequence=${encodeURIComponent(c)}`} className={cn(tag, 'bg-foreground text-background')}>{c}</Link></li>)}</ul>}
+    {keywords.length > 0 && <ul aria-label="Mots-clés" className={list}>{keywords.map(k => <li key={k}><Link href={`/dossiers?motcle=${encodeURIComponent(k)}`} className={tag}>#{k}</Link></li>)}</ul>}
   </div>
 }
 

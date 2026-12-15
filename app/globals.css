@@ -1,5 +1,5 @@
 @import 'tailwindcss';
-@theme inline { --color-background:#f1efe6; --color-foreground:#161616; --color-primary:#cf231a; --color-primary-foreground:#f1efe6; --color-muted:#d9d6cc; --color-muted-foreground:#494943; --color-border:#161616; --font-sans:var(--font-geist); --font-mono:var(--font-geist-mono); }
+@theme inline { --color-background:#f1efe6; --color-foreground:#161616; --color-primary:#cf231a; --color-primary-foreground:#f1efe6; --color-muted:#d9d6cc; --color-muted-foreground:#494943; --color-border:#161616; --font-sans:var(--font-geist); --font-mono:var(--font-geist-mono),monospace; }
 /* Styles de base des balises : dans la couche base, pour que les classes Tailwind puissent les surcharger. */
 @layer base {
   :root { --chart-1:#cf231a; color-scheme:light; --paper:#f1efe6; --ink:#161616; --red:#cf231a; --grey:#d9d6cc; --subtle:#494943 }
