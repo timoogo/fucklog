@@ -1,8 +1,9 @@
 import type { Dossier } from '@/lib/demo-data'
+import { fold, sameKeyword } from '@/lib/text'
 
 export type SearchParams = Record<string, string | string[] | undefined>
-export type Filters = { q: string; debut: string; fin: string; organisation: string; categorie: string; statut: string; lieu: string; preuve: string; engagement: string; bbox: string }
-export const filterKeys = ['q', 'debut', 'fin', 'organisation', 'categorie', 'statut', 'lieu', 'preuve', 'engagement', 'bbox'] as const
+export type Filters = { q: string; debut: string; fin: string; organisation: string; categorie: string; consequence: string; motcle: string; statut: string; lieu: string; preuve: string; engagement: string; bbox: string }
+export const filterKeys = ['q', 'debut', 'fin', 'organisation', 'categorie', 'consequence', 'motcle', 'statut', 'lieu', 'preuve', 'engagement', 'bbox'] as const
 export function parseFilters(params: SearchParams): Filters {
   return Object.fromEntries(filterKeys.map(key => [key, typeof params[key] === 'string' ? params[key] : ''])) as Filters
 }
@@ -30,10 +31,10 @@ export function filterDossiers(items: Dossier[], f: Filters, ignoreBounds = fals
   const search = (s: string) => s.toLocaleLowerCase('fr')
   return items.filter(d => {
     const g = d.geography
-    const geo = [g.city, g.region, g.country, g.postalCode, g.type === 'online' ? 'En ligne' : '', g.type === 'unknown' || (!g.city && g.type !== 'online') ? 'Non renseigné' : ''].filter(Boolean).join(' ')
+    const geo = [g.city, g.region, g.country, g.postalCode, g.type === 'online' ? 'En ligne' : '', d.onlineService?.name ?? '', g.type === 'unknown' || (!g.city && g.type !== 'online') ? 'Non renseigné' : ''].filter(Boolean).join(' ')
     const coordinates = publicCoordinates(d)
     const matchesBounds = bounds === null || ignoreBounds || (coordinates !== null && coordinates[0] >= bounds[0] && coordinates[1] >= bounds[1] && coordinates[0] <= bounds[2] && coordinates[1] <= bounds[3])
-    return (!f.q || search(`${d.title} ${d.organisation} ${d.excerpt}`).includes(search(f.q))) && (!f.debut || d.publicationDate >= f.debut) && (!f.fin || d.publicationDate <= f.fin) && (!f.organisation || d.organisation === f.organisation) && (!f.categorie || d.category === f.categorie) && (!f.statut || d.status === f.statut) && (!f.lieu || search(geo).includes(search(f.lieu))) && (!f.preuve || d.evidence === f.preuve) && (!f.engagement || (f.engagement === 'soutiens' ? d.supports > 0 : f.engagement === 'experiences' ? d.fucks > 0 : true)) && matchesBounds
+    return (!f.q || search(`${d.title} ${d.organisation} ${d.excerpt} ${d.keywords.join(' ')}`).includes(search(f.q))) && (!f.motcle || d.keywords.some(k => sameKeyword(k, f.motcle))) && (!f.consequence || d.consequences.includes(f.consequence)) && (!f.debut || d.publicationDate >= f.debut) && (!f.fin || d.publicationDate <= f.fin) && (!f.organisation || d.organisation === f.organisation) && (!f.categorie || d.category === f.categorie) && (!f.statut || d.status === f.statut) && (!f.lieu || search(geo).includes(search(f.lieu))) && (!f.preuve || d.evidence === f.preuve) && (!f.engagement || (f.engagement === 'soutiens' ? d.supports > 0 : f.engagement === 'experiences' ? d.fucks > 0 : true)) && matchesBounds
   })
 }
 export function filterUrl(path: string, filters: Filters, changes: Partial<Filters> = {}) {
@@ -47,4 +48,19 @@ export function groupBy(items: Dossier[], key: (item: Dossier) => string) {
   const counts = new Map<string, number>()
   items.forEach(item => { const name = key(item); counts.set(name, (counts.get(name) || 0) + 1) })
   return Array.from(counts, ([name, count]) => ({ name, count })).sort ( (a,b) => b.count - a.count || a.name.localeCompare(b.name, 'fr'))
+}
+/** Comme groupBy, pour une liste de valeurs par dossier (mots-clés, conséquences) : chaque valeur compte une fois par dossier. */
+export function groupByEach(items: Dossier[], values: (item: Dossier) => string[]) {
+  const counts = new Map<string, { name: string; count: number }>()
+  for (const item of items) {
+    const seen = new Set<string>()
+    for (const raw of values(item)) {
+      const name = raw.trim(), key = fold(name)
+      if (!name || seen.has(key)) continue
+      seen.add(key)
+      const entry = counts.get(key)
+      if (entry) entry.count++; else counts.set(key, { name, count: 1 })
+    }
+  }
+  return [...counts.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'fr'))
 }

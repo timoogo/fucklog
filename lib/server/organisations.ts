@@ -1,5 +1,6 @@
 import 'server-only'
 import db, { transaction } from './db'
+import { fold as foldText } from '@/lib/text'
 import { CaseServiceError, type Actor } from './errors'
 
 /**
@@ -17,7 +18,7 @@ export type OrganisationRecord = {
 type Row = Omit<OrganisationRecord, 'aliases'> & { aliases: string }
 
 const columns = 'id,name,aliases,x_handle,website,description,status,created_by,created_at'
-const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('fr').trim()
+const fold = (s: string) => foldText(s).trim()
 const handleKey = (s: string) => fold(s).replace(/^@/, '')
 function toRecord(row: Row): OrganisationRecord {
   let aliases: unknown

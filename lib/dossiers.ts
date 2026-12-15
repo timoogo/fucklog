@@ -1,5 +1,6 @@
 import { formatDate, type Dossier, type PublicEvidence } from '@/lib/demo-data'
 import { publicCoordinates } from '@/lib/observatory'
+import { fold, sameKeyword } from '@/lib/text'
 
 /** Règles métier des dossiers : validation, transitions de statut et projection publique. */
 
@@ -40,7 +41,6 @@ export const listLimits = { items: 20, keyword: 40, consequence: 100 } as const
 export type DossierRawInput = Partial<Record<TextField | 'latitude' | 'longitude', string>> & { keywords?: string[]; consequences?: string[] }
 export type DossierInput = Record<TextField, string> & { latitude: number | null; longitude: number | null; keywords: string[]; consequences: string[] }
 
-const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr')
 /** Liste sans doublon (casse et accents ignorés), sans entrée vide ni trop longue, plafonnée. */
 function cleanList(values: readonly string[], maxLength: number) {
   const seen = new Set<string>(), out: string[] = []
@@ -53,7 +53,7 @@ function cleanList(values: readonly string[], maxLength: number) {
   return out
 }
 export const normalizeKeywords = (values: readonly string[]) => cleanList(values, listLimits.keyword)
-export const sameKeyword = (a: string, b: string) => fold(a.trim()) === fold(b.trim())
+export { sameKeyword }
 
 const isHttpUrl = (value: string) => { try { return ['http:', 'https:'].includes(new URL(value).protocol) } catch { return false } }
 
