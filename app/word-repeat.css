@@ -1,0 +1,10 @@
+/* WordRepeat : motif typographique décoratif. Couleur héritée (currentColor), aucune couleur globale ajoutée. */
+.word-repeat{max-width:100%;overflow:hidden;contain:paint;font-weight:1000;letter-spacing:-.06em;line-height:.95;user-select:none;pointer-events:none}
+.word-repeat-row{overflow:hidden;white-space:nowrap}
+.word-repeat-track{display:inline-flex;width:max-content}
+.word-repeat-group{flex-shrink:0;padding-right:.3em}
+.word-repeat-outline .word-repeat-group{-webkit-text-fill-color:transparent;-webkit-text-stroke:1px currentColor}
+.word-repeat-animated .word-repeat-track{animation:word-repeat-scroll var(--word-repeat-duration,40s) linear infinite}
+.word-repeat-animated .word-repeat-row[data-direction=right] .word-repeat-track{animation-direction:reverse}
+@keyframes word-repeat-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.word-repeat-animated .word-repeat-track{animation:none}}
