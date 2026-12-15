@@ -2,7 +2,8 @@ import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { WordRepeat } from '@/components/word-repeat'
 
-const rows = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>('.word-repeat-row')]
+const rows = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>('[data-direction]')]
+const tracks = (container: HTMLElement) => rows(container).map(row => row.firstElementChild as HTMLElement)
 
 describe('WordRepeat', () => {
   it('repeats « fucklog » by default, hidden from assistive technologies', () => {
@@ -14,8 +15,9 @@ describe('WordRepeat', () => {
 
   it('renders two identical copies per row, so the scroll loops without a visible seam', () => {
     const { container } = render(<WordRepeat word="preuves" rows={2}/>)
-    for (const row of rows(container)) {
-      const [first, second] = row.querySelectorAll('.word-repeat-group')
+    for (const track of tracks(container)) {
+      const [first, second] = track.children
+      expect(track.children).toHaveLength(2)
       expect(second?.textContent).toBe(first?.textContent)
     }
   })
@@ -25,16 +27,23 @@ describe('WordRepeat', () => {
     expect(rows(container).map(row => row.dataset.direction)).toEqual(['right', 'left', 'right'])
   })
 
-  it('keeps one direction without alternate, and exposes speed and variant to the stylesheet', () => {
-    const { container } = render(<WordRepeat rows={2} speed={12} variant="outline" className="extra"/>)
+  it('keeps one direction without alternate, sets the loop duration and keeps the caller classes', () => {
+    const { container } = render(<WordRepeat rows={2} speed={12} className="extra"/>)
     expect(rows(container).map(row => row.dataset.direction)).toEqual(['left', 'left'])
     const root = container.firstElementChild as HTMLElement
-    expect(root).toHaveClass('word-repeat', 'word-repeat-outline', 'word-repeat-animated', 'extra')
+    expect(root).toHaveClass('extra')
     expect(root.style.getPropertyValue('--word-repeat-duration')).toBe('12s')
   })
 
-  it('is static when not animated', () => {
-    const { container } = render(<WordRepeat animated={false}/>)
-    expect(container.firstElementChild).not.toHaveClass('word-repeat-animated')
+  it('never sets a zero or negative duration', () => {
+    const { container } = render(<WordRepeat speed={0}/>)
+    expect((container.firstElementChild as HTMLElement).style.getPropertyValue('--word-repeat-duration')).toBe('1s')
+  })
+
+  it('scrolls only when animated, and only for users who accept motion', () => {
+    const animatedTracks = tracks(render(<WordRepeat rows={2}/>).container)
+    for (const track of animatedTracks) expect(track.className).toMatch(/(^| )motion-safe:animate-word-repeat( |$)/)
+    const staticTracks = tracks(render(<WordRepeat rows={2} animated={false}/>).container)
+    for (const track of staticTracks) expect(track.className).not.toMatch(/animate/)
   })
 })

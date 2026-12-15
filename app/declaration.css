@@ -148,7 +148,6 @@
 .decl-badge-public { background: var(--ink); color: var(--paper); }
 .decl-confirm { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; font-weight: 700; }
 .decl-empty { border: 2px solid var(--ink); background: var(--paper); overflow: hidden; }
-.decl-empty-pattern { font-size: clamp(2.5rem, 9vw, 4.5rem); color: var(--grey); }
 .decl-empty p { margin: 0; padding: 1rem; border-top: 2px solid var(--ink); background: #fff; }
 .decl-link-form { display: grid; gap: .75rem; border-top: 2px solid var(--ink); padding-top: .5rem; }
 .local-wrap .decl-link-form h3 { margin: .5rem 0 0; }
@@ -172,7 +171,6 @@
 .decl-summary-evidence { margin: 0; padding-left: 1.2rem; }
 .local-wrap .decl-summary-evidence li { margin: .35rem 0; overflow-wrap: anywhere; }
 .decl-finalize { display: grid; gap: .75rem; justify-items: start; border-top: 2px solid var(--ink); padding-top: 1rem; }
-.decl-success-pattern { font-size: 2rem; color: var(--grey); margin: -.25rem 0 .25rem; }
 
 @media (max-width: 700px) {
   .decl-steps ol { grid-template-columns: 1fr; }

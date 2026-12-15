@@ -1,5 +1,9 @@
 @import 'tailwindcss';
-@theme inline { --color-background:#f1efe6; --color-foreground:#161616; --color-primary:#cf231a; --color-primary-foreground:#f1efe6; --color-muted:#d9d6cc; --color-muted-foreground:#494943; --color-border:#161616; --font-sans:var(--font-geist); --font-mono:var(--font-geist-mono),monospace; }
+@theme inline { --color-background:#f1efe6; --color-foreground:#161616; --color-primary:#cf231a; --color-primary-foreground:#f1efe6; --color-muted:#d9d6cc; --color-muted-foreground:#494943; --color-border:#161616; --font-sans:var(--font-geist); --font-mono:var(--font-geist-mono),monospace;
+  /* Défilement de WordRepeat : une boucle décale le motif de la moitié de sa largeur (deux copies identiques). */
+  --animate-word-repeat:word-repeat-scroll var(--word-repeat-duration,40s) linear infinite;
+  @keyframes word-repeat-scroll { from { transform:translateX(0) } to { transform:translateX(-50%) } }
+}
 /* Styles de base des balises : dans la couche base, pour que les classes Tailwind puissent les surcharger. */
 @layer base {
   :root { --chart-1:#cf231a; color-scheme:light; --paper:#f1efe6; --ink:#161616; --red:#cf231a; --grey:#d9d6cc; --subtle:#494943 }

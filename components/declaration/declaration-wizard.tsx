@@ -168,7 +168,7 @@ export function DeclarationWizard(props: WizardProps) {
         {step === 'validation' && <div className="decl-review">
           <div ref={summary} tabIndex={-1} className="decl-review-status">
             {justFinalized ? <Banner tone="success" title="Votre dossier est constitué.">
-              <WordRepeat rows={1} speed={50} className="decl-success-pattern"/>
+              <WordRepeat rows={1} speed={50} className="-mt-1 mb-1 text-[length:2rem] text-muted"/>
               <p>Il reste <strong>privé</strong> : rien n’a été publié, rien n’a été envoyé sur X ni à l’organisme. Vous pouvez encore le modifier, compléter sa chronologie puis, quand vous le déciderez, le soumettre à la modération.</p>
               <p><a href="#suite-du-dossier">Voir la suite du dossier ↓</a></p>
             </Banner> : missing.length > 0 || Object.keys(formatErrors).length > 0 ? <Banner tone={finalizeError === 'missing' ? 'error' : 'info'} live={finalizeError === 'missing'} title={finalizeError === 'missing' ? 'La déclaration ne peut pas encore être finalisée.' : 'Informations manquantes'}>

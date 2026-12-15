@@ -247,7 +247,9 @@ describe('evidence step', () => {
   it('shows an empty state with the decorative pattern hidden from assistive technologies', () => {
     setup({ initialStep: 'preuves' })
     expect(screen.getByText('Aucun justificatif pour l’instant.')).toBeInTheDocument()
-    expect(document.querySelector('.word-repeat')).toHaveAttribute('aria-hidden', 'true')
+    const pattern = screen.getAllByText(/^preuves( preuves)+$/)
+    expect(pattern.length).toBeGreaterThan(0)
+    for (const copy of pattern) expect(copy.closest('[aria-hidden="true"]')).not.toBeNull()
   })
 
   it('keeps evidence private by default and distinguishes the original from its anonymised version', () => {

@@ -92,7 +92,7 @@ export function EvidenceStep({ caseId, evidence, setEvidence, notify }: Props) {
     </li>)}</ul>}
 
     {evidence.length === 0 && uploads.length === 0 ? <div className="decl-empty">
-      <WordRepeat word="preuves" rows={2} alternate speed={60} variant="outline" className="decl-empty-pattern"/>
+      <WordRepeat word="preuves" rows={2} alternate speed={60} variant="outline" className="text-[length:clamp(2.5rem,9vw,4.5rem)] text-muted"/>
       <p><strong>Aucun justificatif pour l’instant.</strong> Captures, factures, courriers, vidéos ou liens : ils sont facultatifs, mais renforcent le dossier.</p>
     </div> : <ul ref={list} className="decl-evidence-list" aria-label="Justificatifs du dossier">{evidence.map((item, index) =>
       <EvidenceItem key={item.id} item={item} onRemoved={() => focusAfterRemoval(index)} caseId={caseId} hasVersion={evidence.some(e => e.original_id === item.id)} originalName={evidence.find(e => e.id === item.original_id)?.name}
