@@ -245,7 +245,7 @@ The server listens on `127.0.0.1`. An agent running on the same machine (Claude 
 - Switches are enforced by the server on every request; the environment can force any service off.
 - Keys: hashed, shown once, revocable, expiring, bound to an active account, granular permissions; the owner's rights are the upper bound (own cases only, no moderation).
 - Business rules are those of the case service: drafts by default, editing only in draft or rejected status, submission only when complete, publication only by a moderator in the web UI.
-- Evidence: checked by binary signature, size-limited, private; the API never returns file contents.
+- Evidence: checked by binary signature, size-limited, private by default (only the owner can make an item publishable, in the web UI); the API never returns file contents.
 - Limits: per-key rate limit, request and file size limits, idempotency.
 - Request log (`api_request_log`): key id, channel, operation name, HTTP status, error code, duration and time. Never bodies, keys, file contents or case data; unknown paths are logged as `unknown_endpoint`. Purged after the retention period.
 - Origin check against the Host header (DNS rebinding).

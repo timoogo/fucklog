@@ -28,17 +28,19 @@ Tout nouveau compte créé depuis « Créer un compte » est contributeur ; un a
 ## Parcours
 
 1. « Mon espace » ou « Contribuer » → « Créer un compte », puis se connecter.
-2. « Créer un dossier » : titre, description, organisme, catégorie, date, ville et coordonnées approximatives (ex. 48.86 / 2.35 pour Paris), puis « Enregistrer ». Le brouillon reste privé et modifiable.
-3. Ajouter des preuves (PNG, JPEG, WebP, PDF, texte, Word ; 5 Mo maximum) et la chronologie : faits, démarches et réclamations, réponses de l'organisme, résolution.
-4. « Soumettre à la modération ».
-5. Se déconnecter, se connecter en administrateur : `/admin` liste les dossiers à examiner. Ouvrir le dossier, consulter les preuves, modifier si besoin, puis « Approuver et publier » ou « Refuser » avec un motif (renvoyé au contributeur, qui peut corriger et resoumettre). Un dossier publié peut être retiré.
-6. Le dossier apparaît dans Dossiers, Data et Carte, avec les filtres existants. Sa page publique propose un message X modifiable et « Partager sur X ».
+2. « Créer un dossier » ouvre la déclaration en cinq étapes, accessibles dans n'importe quel ordre : **Organisme** (recherche par nom, alias ou identifiant X ; un organisme inconnu peut être créé provisoirement), **Incident** (catégorie, conséquences, date, heure facultative, lieu physique, service numérique ou autre), **Récit** (titre et faits obligatoires, précisions facultatives, mots-clés suggérés et modifiables), **Preuves** (images, vidéos, PDF, texte, Word, liens ; privées par défaut, version anonymisée possible), **Validation** (récapitulatif et informations manquantes). Le brouillon est enregistré automatiquement et se reprend plus tard, l'étape courante est conservée dans l'adresse (`?etape=`).
+3. « Finaliser le dossier » crée un dossier **privé** : rien n'est publié, rien n'est envoyé sur X ni à l'organisme. La chronologie se complète ensuite : faits, démarches et réclamations, réponses de l'organisme, résolution.
+4. « Soumettre à la modération », quand le contributeur le décide.
+5. Se déconnecter, se connecter en administrateur : `/admin` liste les dossiers à examiner. Ouvrir le dossier, consulter les preuves, corriger si besoin, puis « Approuver et publier » ou « Refuser » avec un motif (renvoyé au contributeur, qui peut corriger et resoumettre). Un dossier publié peut être retiré.
+6. Le dossier apparaît dans Dossiers, Data et Carte, avec les filtres (dont mots-clés et conséquences). Sa page publique propose un message X modifiable et « Partager sur X ».
 
-`/admin` permet aussi de gérer les organismes et catégories proposés à la saisie, et les utilisateurs (désactivation, rôle). `/compte` permet de changer son mot de passe.
+`/admin` gère les catégories et conséquences proposées à la saisie, et les utilisateurs (désactivation, rôle). `/admin/organismes` gère le catalogue des organismes : création, vérification des propositions, correction, alias, rejet et fusion des doublons. `/compte` permet de changer son mot de passe.
+
+La recherche d'organismes sur X utilise l'API X v2 si la variable d'environnement `X_BEARER_TOKEN` est définie (accès payant chez X) ; sinon, l'interface l'indique et propose un lien de recherche manuelle sur x.com. Elle n'est jamais bloquante.
 
 ## Ce qui est public
 
-Titre, description, organisme, catégorie, date de l'incident, ville, position arrondie (environ 10 km), type et date des démarches et réponses, et le fait que des pièces existent. Les pièces, les descriptions de la chronologie, l'adresse du contributeur, les brouillons et les dossiers en attente ou refusés ne sont jamais exposés. Ne saisir aucune information personnelle ni donnée réelle.
+Titre, description, organisme, catégorie, conséquences, mots-clés, date de l'incident, ville ou nom du service en ligne, position arrondie (environ 10 km), type et date des démarches et réponses, nombre de pièces, et les seules pièces que le contributeur a marquées « publiables ». L'heure, l'adresse, les précisions du lieu, les conséquences détaillées, les attentes, les démarches décrites, les pièces privées (dont tout original doté d'une version anonymisée), les descriptions de la chronologie, l'adresse du contributeur, les brouillons, les dossiers privés et les dossiers en attente ou refusés ne sont jamais exposés. Ne saisir aucune information personnelle ni donnée réelle.
 
 ## Agents et API
 
