@@ -4,6 +4,7 @@ import { mergeOrganisationsForm, rejectOrganisationForm, saveOrganisationForm, v
 import { AccountNav } from '@/components/account-nav'
 import { listOrganisationsForAdmin, organisationStatusLabels, type AdminOrganisation, type OrganisationStatus } from '@/lib/server/organisations'
 import { searchXAccounts, xSearchUrl } from '@/lib/server/x-search'
+import { TableScroll } from '@/components/ui/table-scroll'
 
 type SearchParams = { erreur?: string; ok?: string; x?: string }
 
@@ -34,12 +35,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
     {p.ok && <p role="status" className="local-notice">{p.ok}</p>}
 
     <h2 id="liste">CATALOGUE</h2>
-    {organisations.length === 0 ? <p>Aucun organisme.</p> : <table className="local-table">
+    {organisations.length === 0 ? <p>Aucun organisme.</p> : <TableScroll label="Organismes, provisoires d’abord"><table className="local-table">
       <caption className="sr-only">Organismes, provisoires d’abord</caption>
       <thead><tr><th scope="col">Organisme</th><th scope="col">Statut</th><th scope="col">Dossiers</th><th scope="col">Identifiant X</th></tr></thead>
       <tbody>{organisations.map(o => <tr key={o.id}><td><a href={`#organisme-${o.id}`}>{o.name}</a>{o.aliases.length > 0 && <span className="local-hint"> · {o.aliases.join(', ')}</span>}</td>
         <td>{organisationStatusLabels[o.status]}</td><td>{o.dossiers}</td><td>{o.x_handle ? `@${o.x_handle}` : '—'}</td></tr>)}</tbody>
-    </table>}
+    </table></TableScroll>}
 
     <h2 id="x">RECHERCHER SUR X</h2>
     <p className="local-hint">Pour vérifier une proposition. Un compte trouvé sur X n’est jamais considéré comme officiel sans vérification.</p>

@@ -4,6 +4,7 @@ import db from '@/lib/server/db'
 import { newDossier } from '@/app/actions'
 import { AccountNav } from '@/components/account-nav'
 import { statusLabels, type DossierStatus } from '@/lib/dossiers'
+import { TableScroll } from '@/components/ui/table-scroll'
 
 export default async function Page() {
   const user = await requireUser()
@@ -13,7 +14,7 @@ export default async function Page() {
     <p>Utilisez uniquement des données de test. Les pièces et la chronologie détaillée restent privées.</p>
     <form action={newDossier}><button>CRÉER UN DOSSIER</button></form>
     {items.length === 0 ? <p>Vous n’avez encore aucun dossier.</p> :
-      <table className="local-table"><caption className="sr-only">Mes dossiers et leur statut</caption><thead><tr><th scope="col">Dossier</th><th scope="col">Organisme</th><th scope="col">Statut</th></tr></thead>
-        <tbody>{items.map(d => <tr key={d.id}><td><Link href={`/mes-dossiers/${d.id}`}>{d.title || 'Brouillon sans titre'}</Link></td><td>{d.organisation || '—'}</td><td>{statusLabels[d.status]}{d.status === 'rejected' && d.moderation_note && <><br/><span className="local-hint">Motif : {d.moderation_note}</span></>}</td></tr>)}</tbody></table>}
+      <TableScroll label="Mes dossiers et leur statut"><table className="local-table"><caption className="sr-only">Mes dossiers et leur statut</caption><thead><tr><th scope="col">Dossier</th><th scope="col">Organisme</th><th scope="col">Statut</th></tr></thead>
+        <tbody>{items.map(d => <tr key={d.id}><td><Link href={`/mes-dossiers/${d.id}`}>{d.title || 'Brouillon sans titre'}</Link></td><td>{d.organisation || '—'}</td><td>{statusLabels[d.status]}{d.status === 'rejected' && d.moderation_note && <><br/><span className="local-hint">Motif : {d.moderation_note}</span></>}</td></tr>)}</tbody></table></TableScroll>}
   </main>
 }

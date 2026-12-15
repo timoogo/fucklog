@@ -11,6 +11,7 @@ import { agentExamples } from '@/lib/agent-examples'
 import { revokeKeyAction, saveGatewaySettings } from './actions'
 import { KeyForm } from './key-form'
 import { ApiTester } from './api-tester'
+import { TableScroll } from '@/components/ui/table-scroll'
 
 export const dynamic = 'force-dynamic'
 
@@ -49,12 +50,12 @@ export default async function DebugPage({ searchParams }: { searchParams: Promis
     <nav aria-label="Sections de la page" className="local-toc"><ul>{[['services', 'État et réglages'], ['cles', 'Clés API'], ['endpoints', 'Endpoints'], ['exemples', 'Exemples curl'], ['mcp', 'Configuration MCP'], ['schemas', 'Schémas JSON'], ['test', 'Tester'], ['journal', 'Dernières requêtes']].map(([id, label]) => <li key={id}><a href={`#${id}`}>{label}</a></li>)}</ul></nav>
 
     <h2 id="services">ÉTAT ET RÉGLAGES</h2>
-    <table className="local-table"><caption className="sr-only">État des services</caption><thead><tr><th scope="col">Service</th><th scope="col">État effectif</th><th scope="col">Adresse</th></tr></thead><tbody>
+    <TableScroll label="État des services"><table className="local-table"><caption className="sr-only">État des services</caption><thead><tr><th scope="col">Service</th><th scope="col">État effectif</th><th scope="col">Adresse</th></tr></thead><tbody>
       <tr><td>Base de données</td><td>{database}</td><td>—</td></tr>
       <tr><td>Agent Gateway</td><td>{settings.gatewayEnabled ? 'Activée' : 'Désactivée'}</td><td>—</td></tr>
       <tr><td>API REST</td><td>{channelEnabled('rest', settings) ? 'Disponible' : 'Indisponible'}</td><td><code>{origin}/api/v1</code></td></tr>
       <tr><td>Serveur MCP</td><td>{channelEnabled('mcp', settings) ? 'Disponible' : 'Indisponible'}</td><td><code>{origin}/api/mcp</code></td></tr>
-    </tbody></table>
+    </tbody></table></TableScroll>
     <p className="local-hint">Vérification publique : <Link href="/api/v1/health" prefetch={false}>/api/v1/health</Link>. La désactivation est appliquée par le serveur à chaque requête.</p>
     <form action={saveGatewaySettings} className="local-form">
       <fieldset className="local-checks"><legend>Services</legend>
@@ -67,17 +68,17 @@ export default async function DebugPage({ searchParams }: { searchParams: Promis
     <h2 id="cles">CLÉS API</h2>
     <p>Une clé est associée à un compte actif et n’ouvre que ses propres dossiers, sans droit de modération. Elle est stockée hachée : la valeur complète n’est affichée qu’à la création.</p>
     <KeyForm users={users} permissions={apiPermissions.map(name => ({ name, description: permissionDescriptions[name] }))} defaultTtlDays={settings.keyTtlDays}/>
-    {keys.length === 0 ? <p>Aucune clé.</p> : <table className="local-table"><caption className="sr-only">Clés API</caption><thead><tr><th scope="col">Nom</th><th scope="col">Préfixe</th><th scope="col">Compte</th><th scope="col">Permissions</th><th scope="col">Expiration</th><th scope="col">Dernière utilisation</th><th scope="col">État</th></tr></thead><tbody>
+    {keys.length === 0 ? <p>Aucune clé.</p> : <TableScroll label="Clés API"><table className="local-table"><caption className="sr-only">Clés API</caption><thead><tr><th scope="col">Nom</th><th scope="col">Préfixe</th><th scope="col">Compte</th><th scope="col">Permissions</th><th scope="col">Expiration</th><th scope="col">Dernière utilisation</th><th scope="col">État</th></tr></thead><tbody>
       {keys.map(k => <tr key={k.id}><td>{k.name}</td><td><code>{k.keyPrefix}…</code></td><td>{k.userEmail}</td><td>{k.permissions.join(', ')}</td><td>{k.expiresAt === null ? 'Jamais' : dateTime(k.expiresAt)}</td><td>{dateTime(k.lastUsedAt)}</td>
         <td>{keyStates[k.state]}{k.revokedAt === null && <form action={revokeKeyAction}><input type="hidden" name="id" value={k.id}/><button aria-label={`Révoquer la clé ${k.name} (${k.keyPrefix})`}>RÉVOQUER</button></form>}</td></tr>)}
-    </tbody></table>}
+    </tbody></table></TableScroll>}
 
     <h2 id="endpoints">ENDPOINTS ET OUTILS MCP</h2>
     <p>Spécification OpenAPI : <Link href="/api/v1/openapi.json" prefetch={false}>/api/v1/openapi.json</Link>. Chaque opération REST est aussi un outil MCP du même nom.</p>
-    <table className="local-table"><caption className="sr-only">Opérations disponibles</caption><thead><tr><th scope="col">REST</th><th scope="col">Outil MCP</th><th scope="col">Permission</th></tr></thead><tbody>
+    <TableScroll label="Opérations disponibles"><table className="local-table"><caption className="sr-only">Opérations disponibles</caption><thead><tr><th scope="col">REST</th><th scope="col">Outil MCP</th><th scope="col">Permission</th></tr></thead><tbody>
       <tr><td><code>GET /api/v1/health</code></td><td>—</td><td>aucune</td></tr>
       {operations.map(op => <tr key={op.name}><td><code>{op.method} /api/v1{op.path}</code></td><td><code>{op.name}</code></td><td><code>{op.permission}</code></td></tr>)}
-    </tbody></table>
+    </tbody></table></TableScroll>
 
     <h2 id="exemples">EXEMPLES CURL</h2>
     <p className="local-hint">Définissez d’abord la clé dans votre terminal : <code>export FUCKLOG_API_KEY=fl_…</code></p>
@@ -99,8 +100,8 @@ export default async function DebugPage({ searchParams }: { searchParams: Promis
 
     <h2 id="journal">DERNIÈRES REQUÊTES</h2>
     <p className="local-hint">Métadonnées seulement : ni clé, ni contenu de requête, ni donnée de dossier. Conservation : {settings.logRetentionDays} jours.</p>
-    {requests.length === 0 ? <p>Aucune requête.</p> : <table className="local-table"><caption className="sr-only">Dernières requêtes</caption><thead><tr><th scope="col">Date</th><th scope="col">Canal</th><th scope="col">Opération</th><th scope="col">Clé</th><th scope="col">Statut</th><th scope="col">Durée</th></tr></thead><tbody>
+    {requests.length === 0 ? <p>Aucune requête.</p> : <TableScroll label="Dernières requêtes"><table className="local-table"><caption className="sr-only">Dernières requêtes</caption><thead><tr><th scope="col">Date</th><th scope="col">Canal</th><th scope="col">Opération</th><th scope="col">Clé</th><th scope="col">Statut</th><th scope="col">Durée</th></tr></thead><tbody>
       {requests.map(r => <tr key={r.id}><td>{dateTime(r.createdAt)}</td><td>{r.channel.toUpperCase()}</td><td><code>{r.operation}</code></td><td>{r.keyName ? `${r.keyName} (${r.userEmail})` : '—'}</td><td>{r.status}{r.errorCode && <> · <code>{r.errorCode}</code></>}</td><td>{r.durationMs} ms</td></tr>)}
-    </tbody></table>}
+    </tbody></table></TableScroll>}
   </main>
 }

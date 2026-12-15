@@ -24,7 +24,7 @@
 .local-notice { border: 2px solid #161616; padding: 1rem; margin: 1rem 0; }
 .local-notice[role=alert] { border-color: var(--red); }
 .local-inline { display: inline; margin-left: .75rem; }
-.local-table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+.local-table { width: 100%; border-collapse: collapse; }
 .local-table th, .local-table td { text-align: left; border-bottom: 1px solid #161616; padding: .6rem .4rem; vertical-align: top; }
 .local-table td form { display: inline-block; margin-right: .5rem; }
 .local-hint { font-size: .9rem; color: #494943; }

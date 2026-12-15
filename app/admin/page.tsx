@@ -7,6 +7,7 @@ import { AccountNav } from '@/components/account-nav'
 import { slugify } from '@/lib/dossiers'
 import { adminDebugEnabled } from '@/lib/server/agent-gateway'
 import { listOrganisationsForAdmin } from '@/lib/server/organisations'
+import { TableScroll } from '@/components/ui/table-scroll'
 
 type Item = { id: number; title: string; organisation: string; email: string; evidence: number; date: string | null }
 const listDossiers = (status: 'submitted' | 'published') => db.prepare(`SELECT dossiers.id, dossiers.title, dossiers.organisation, users.email, (SELECT COUNT(*) FROM evidence WHERE evidence.dossier_id=dossiers.id) AS evidence, dossiers.published_at AS date
@@ -27,10 +28,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
     {p.decision && <p role="status" className="local-notice">Décision enregistrée.</p>}
 
     <h2 id="a-examiner">DOSSIERS À EXAMINER ({submitted.length})</h2>
-    {submitted.length === 0 ? <p>Aucun dossier soumis.</p> : <table className="local-table"><thead>{headers}</thead><tbody>{submitted.map(d => <tr key={d.id}><td><Link href={`/mes-dossiers/${d.id}`}>Examiner : {d.title}</Link></td><td>{d.organisation}</td><td>{d.email}</td><td>{d.evidence}</td></tr>)}</tbody></table>}
+    {submitted.length === 0 ? <p>Aucun dossier soumis.</p> : <TableScroll label="Dossiers à examiner"><table className="local-table"><thead>{headers}</thead><tbody>{submitted.map(d => <tr key={d.id}><td><Link href={`/mes-dossiers/${d.id}`}>Examiner : {d.title}</Link></td><td>{d.organisation}</td><td>{d.email}</td><td>{d.evidence}</td></tr>)}</tbody></table></TableScroll>}
 
     <h2 id="publies">DOSSIERS PUBLIÉS ({published.length})</h2>
-    {published.length === 0 ? <p>Aucun dossier publié.</p> : <table className="local-table"><thead>{headers}</thead><tbody>{published.map(d => <tr key={d.id}><td><Link href={`/mes-dossiers/${d.id}`}>Modifier ou retirer : {d.title}</Link> · <Link href={`/dossiers/${d.id}-${slugify(d.title)}`}>page publique de « {d.title} »</Link></td><td>{d.organisation}</td><td>{d.email}</td><td>{d.evidence}</td></tr>)}</tbody></table>}
+    {published.length === 0 ? <p>Aucun dossier publié.</p> : <TableScroll label="Dossiers publiés"><table className="local-table"><thead>{headers}</thead><tbody>{published.map(d => <tr key={d.id}><td><Link href={`/mes-dossiers/${d.id}`}>Modifier ou retirer : {d.title}</Link> · <Link href={`/dossiers/${d.id}-${slugify(d.title)}`}>page publique de « {d.title} »</Link></td><td>{d.organisation}</td><td>{d.email}</td><td>{d.evidence}</td></tr>)}</tbody></table></TableScroll>}
 
     <h2 id="organismes">ORGANISMES</h2>
     <p>{provisional > 0 ? `${provisional} organisme${provisional > 1 ? 's' : ''} provisoire${provisional > 1 ? 's' : ''} à vérifier.` : 'Aucun organisme provisoire à vérifier.'} <Link href="/admin/organismes">GÉRER LES ORGANISMES ↗</Link></p>
@@ -42,8 +43,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
     <form action={addReference} className="local-form"><label>Type<select name="type"><option value="categories">Catégorie</option><option value="consequences">Conséquence</option></select></label><label>Nom<input name="name" required maxLength={100}/></label><button>AJOUTER AU RÉFÉRENTIEL</button></form>
 
     <h2 id="utilisateurs">UTILISATEURS</h2>
-    <table className="local-table"><thead><tr><th scope="col">Adresse</th><th scope="col">Rôle</th><th scope="col">État</th><th scope="col">Dossiers</th><th scope="col">Actions</th></tr></thead>
+    <TableScroll label="Utilisateurs"><table className="local-table"><thead><tr><th scope="col">Adresse</th><th scope="col">Rôle</th><th scope="col">État</th><th scope="col">Dossiers</th><th scope="col">Actions</th></tr></thead>
       <tbody>{users.map(x => <tr key={x.id}><td>{x.email}</td><td>{x.role === 'admin' ? 'Administrateur' : 'Contributeur'}</td><td>{x.active ? 'Actif' : 'Désactivé'}</td><td>{x.dossiers}</td>
-        <td>{x.id === admin.id ? 'Votre compte' : <><form action={setUserStatus}><input type="hidden" name="id" value={x.id}/><button aria-label={`${x.active ? 'Désactiver' : 'Réactiver'} ${x.email}`}>{x.active ? 'DÉSACTIVER' : 'RÉACTIVER'}</button></form><form action={setUserRole}><input type="hidden" name="id" value={x.id}/><button aria-label={`${x.role === 'admin' ? 'Retirer admin' : 'Nommer admin'} : ${x.email}`}>{x.role === 'admin' ? 'RETIRER ADMIN' : 'NOMMER ADMIN'}</button></form></>}</td></tr>)}</tbody></table>
+        <td>{x.id === admin.id ? 'Votre compte' : <><form action={setUserStatus}><input type="hidden" name="id" value={x.id}/><button aria-label={`${x.active ? 'Désactiver' : 'Réactiver'} ${x.email}`}>{x.active ? 'DÉSACTIVER' : 'RÉACTIVER'}</button></form><form action={setUserRole}><input type="hidden" name="id" value={x.id}/><button aria-label={`${x.role === 'admin' ? 'Retirer admin' : 'Nommer admin'} : ${x.email}`}>{x.role === 'admin' ? 'RETIRER ADMIN' : 'NOMMER ADMIN'}</button></form></>}</td></tr>)}</tbody></table></TableScroll>
   </main>
 }
