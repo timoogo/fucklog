@@ -8,6 +8,8 @@ async function login(page: Page, email: string, password: string) {
   await page.getByLabel('Adresse e-mail').fill(email)
   await page.getByLabel('Mot de passe').fill(password)
   await page.getByRole('button', { name: 'SE CONNECTER' }).click()
+  // Attendre la session : naviguer avant la redirection pouvait devancer le cookie.
+  await expect(page).not.toHaveURL(/\/connexion$/)
 }
 async function setGateway(page: Page, enabled: boolean) {
   await page.goto('/admin/debug')
