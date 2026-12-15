@@ -9,6 +9,6 @@ export function TableScroll({ label, children }: { label: string; children: Reac
   return (
     // Une zone qui défile doit recevoir le focus, sinon un utilisateur au clavier ne peut pas la faire défiler (WCAG 2.1.1, règle axe scrollable-region-focusable).
     // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-    <div role="region" aria-label={label} tabIndex={0} className="my-4 max-w-full overflow-x-auto focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-primary">{children}</div>
+    <div role="region" aria-label={label} tabIndex={0} className="my-4 max-w-full overflow-x-auto focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#e33]">{children}</div>
   )
 }

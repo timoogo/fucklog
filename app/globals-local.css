@@ -1,3 +1,5 @@
+/* Pages connectées : dans la couche components, pour que les classes utilitaires puissent surcharger ces styles par défaut. */
+@layer components {
 .local-wrap { max-width: 860px; margin: 0 auto; padding: 3rem 1.5rem; }
 .local-wrap h1 { font-size: clamp(2.5rem, 7vw, 5rem); font-weight: 900; line-height: 1; margin: 2rem 0; }
 .local-wrap h1 span { color: #e33; }
@@ -41,3 +43,4 @@ textarea.local-code { width: 100%; }
 .local-wrap code { font-family: var(--font-geist-mono), monospace; font-size: .9em; }
 .copy-button [role=status] { font-size: .9rem; }
 .local-wrap button:disabled { opacity: .6; cursor: not-allowed; }
+}
