@@ -23,3 +23,6 @@
   /* Un mot plus large que l'écran (grands titres à 320 px) passe à la ligne au lieu de faire défiler la page. */
   h1, h2, h3 { overflow-wrap:anywhere }
 }
+
+/* DOM généré par MapLibre, hors de portée des classes : !important pour passer devant sa feuille de style. */
+.maplibregl-ctrl-attrib { font-size:12px !important }
