@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { SiteFooter, SiteHeader } from '@/components/site-header'
+import { SiteHeader } from '@/components/site-header'
 import { publicDossiers } from '@/lib/server/data'
 import { ShareDossier } from '@/components/share-dossier'
 import { formatDate } from '@/lib/demo-data'
@@ -11,7 +11,7 @@ export default async function DossierPage({ params }: { params: Promise<{ slug: 
   const { slug } = await params
   const d = publicDossiers().find(x => x.slug === slug)
   if (!d) notFound()
-  return <div id="top"><SiteHeader/><main className="detail-wrap"><Link href="/dossiers">← RETOUR AUX DOSSIERS</Link><div className="detail-grid"><article>
+  return <div><SiteHeader/><main className="detail-wrap"><Link href="/dossiers">← RETOUR AUX DOSSIERS</Link><div className="detail-grid"><article>
     <div className="section-kicker">DOSSIER DE TEST · {d.category}</div>
     <h1 className="detail-title">{d.title}<span>.</span></h1>
     <p>Publié le {d.date} · {d.location}{d.incidentDate && <> · Incident du {formatDate(d.incidentDate)}</>}</p>
@@ -23,5 +23,5 @@ export default async function DossierPage({ params }: { params: Promise<{ slug: 
     <section className="detail-section"><h2>Documents</h2>
       {d.publicEvidence.length > 0 && <ul>{d.publicEvidence.map(e => <li key={e.id}><a className="text-link" href={e.kind === 'link' ? e.url : `/api/preuves/${e.id}?apercu=1`} target="_blank" rel={e.kind === 'link' ? 'noopener noreferrer nofollow' : 'noopener'}>{e.name} (nouvel onglet)</a></li>)}</ul>}
       <p>{d.evidenceCount === 0 ? 'Aucune pièce justificative n’a été transmise.' : d.publicEvidence.length === 0 ? 'Des pièces justificatives ont été transmises à la modération. Elles restent privées.' : 'Seules les pièces que le contributeur a choisi de rendre publiques sont consultables ; les autres restent privées.'}</p></section>
-  </article><aside className="detail-aside"><div className="aside-box"><span className="aside-label">ORGANISATION CONCERNÉE</span><p><Link href={`/organisations/${d.organisationSlug}`}>{d.organisation}</Link></p><p>{d.status}</p></div><ShareDossier title={d.title} organisation={d.organisation}/></aside></div></main><SiteFooter/></div>
+  </article><aside className="detail-aside"><div className="aside-box"><span className="aside-label">ORGANISATION CONCERNÉE</span><p><Link href={`/organisations/${d.organisationSlug}`}>{d.organisation}</Link></p><p>{d.status}</p></div><ShareDossier title={d.title} organisation={d.organisation}/></aside></div></main></div>
 }
