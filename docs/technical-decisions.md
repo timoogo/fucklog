@@ -206,16 +206,68 @@ Aucun sélecteur CSS ne cible ces attributs : le rendu visuel est identique.
 
 ## TIM-173 — Nettoyage des styles et pied de page global
 
-**Contexte.** Harmoniser les styles autour de Tailwind, supprimer le CSS mort, rendre `WordRepeat` autonome et ajouter un pied de page commun à toutes les pages.
+**Contexte.** Harmoniser les styles autour de Tailwind, supprimer le CSS mort, rendre `WordRepeat` autonome, ajouter un pied de page commun à toutes les pages et empêcher le build de toucher à la base de développement.
 
 **Décisions.**
 
-- **Dépendances retirées** : `@base-ui/react` et `class-variance-authority` ne servaient qu'à `components/ui/button.tsx`, composant généré par shadcn et importé nulle part ; `tw-animate-css` n'était utilisé par aucune classe. Retirer le composant, l'import et les trois paquets réduit l'installation et la surface de mise à jour sans changer le rendu. À réinstaller si un composant shadcn qui en dépend est ajouté.
-- **Couches CSS** : les styles de balises (`a`, `body`, contour de focus) sont dans `@layer base`. Hors couche, ils l'emportaient sur toutes les classes Tailwind quelle que soit leur spécificité. Les classes partagées restantes (`globals.css`, `observatory-platform.css`, `declaration.css`, `globals-local.css`) restent hors couche : elles priment donc sur les utilitaires, comme avant.
-- **`WordRepeat`** est stylé par Tailwind, sans feuille dédiée ; son animation est un jeton du thème (`--animate-word-repeat`), appliqué sous `motion-safe:`. `contain-inline-size` lui fait prendre la largeur de son conteneur au lieu de celle du texte : il ne peut plus élargir une grille ou une flexbox. Seul l'axe horizontal est rogné, pour ne pas couper les jambages. La durée reste un style en ligne : c'est une valeur fournie à l'exécution, sans équivalent utilitaire.
-- **Pied de page unique** (`components/footer.tsx`), rendu par le layout racine sur toutes les pages. Il remplace les deux pieds de page précédents (pages de détail et observatoire) et réunit leurs mentions, sans en inventer. Le layout est une colonne flexible de hauteur `min-h-dvh` : le pied de page reste en bas de l'écran sur une page courte, sans position fixe. Les `min-height: 100vh` des conteneurs de page deviennent inutiles et sont retirés. L'ancre `#top` passe sur `<body>`. Le contour de focus devient couleur papier sur le fond rouge, où le rouge par défaut serait invisible.
-- **Débordements à 320 px (WCAG 1.4.10)** : les titres coupent un mot plus large que l'écran (`overflow-wrap: anywhere`) ; la grille de cartes utilise `minmax(0, 1fr)` et l'en-tête de carte passe à la ligne sous 360 px ; les tableaux d'administration défilent dans une zone dédiée (`components/ui/table-scroll.tsx`) au lieu de toute la page.
-- **Exception ESLint** : `jsx-a11y/no-noninteractive-tabindex` désactivée sur cette zone défilante. Elle doit recevoir le focus pour être défilable au clavier (WCAG 2.1.1, règle axe `scrollable-region-focusable`) ; elle porte un rôle `region` et un nom.
-- **Styles inline conservés** : largeur des barres de `data-explorer.tsx` et couleurs de `components/ui/chart.tsx` (valeurs calculées à l'exécution), durée de `WordRepeat`.
+- **Tout le style des pages est en classes Tailwind.** `observatory-platform.css`, `declaration.css` et `globals-local.css` sont supprimés. `app/globals.css` ne contient plus que :
+  - l'import de Tailwind ;
+  - les jetons du thème et les animations (`--animate-word-repeat`, `--animate-step-enter`, `--animate-toast-enter`, appliquées sous `motion-safe:`) ;
+  - les points de rupture du design (`@custom-variant laptop`, `tablet`, `small`, `mobile`, `tiny`, en `max-width`, déclarés du plus large au plus étroit pour que le plus étroit l'emporte) ;
+  - les styles de base des balises, dans `@layer base` : liens, curseur, contour de focus par défaut, sélection, `color-scheme`, `--chart-1` (couleur du composant `chart` de shadcn), et `overflow-wrap: anywhere` sur les titres en dernier recours ;
+  - une règle pour `.maplibregl-ctrl-attrib`, élément généré par MapLibre hors de portée des classes.
+- **Les anciennes variables** (`--paper`, `--ink`, `--red`, `--grey`, `--subtle`) doublaient les jetons du thème : elles sont supprimées au profit de ces jetons.
+- **Classes partagées dans des modules TypeScript.** Les combinaisons réutilisées sont des constantes :
+  - `components/ui/styles.ts` : pages de détail et d'erreur ;
+  - `components/ui/account-styles.ts` : pages connectées ;
+  - `components/declaration/styles.ts` : assistant de déclaration ;
+  - `monoLabel` et les composants de `components/observatory-views.tsx`.
 
-**Conséquences et limites.** Les feuilles partagées restantes n'ont pas été converties en utilitaires : elles stylent des dizaines de composants et de pages par des sélecteurs descendants et des requêtes média. Les réécrire changerait chaque page sans gain fonctionnel et ne serait vérifiable qu'au pixel près, page par page. À faire par composant, quand on y touche. Sans dictionnaire de césure, un titre trop long est coupé sans tiret (« ADMINISTRATIO / N. » à 390 px) : c'est préférable au défilement horizontal, mais disgracieux.
+  Chaque élément reçoit ses classes explicitement, sans sélecteur descendant posé sur la page, pour deux raisons :
+  - l'assistant de déclaration est rendu dans une page connectée, et une règle descendante de la page l'atteindrait ;
+  - Tailwind émet les variantes (`[&_li]:…`) après les utilitaires simples, à spécificité égale : elles l'emporteraient sur les classes de l'élément.
+
+  Seules exceptions, des éléments sans autre classe : les `dl` du récapitulatif, les paragraphes d'une bannière et le texte passé à l'en-tête d'une vue.
+- **Pièges relevés pendant la conversion** :
+  - Une constante exportée par un module `'use client'` devient une référence client dans un composant serveur : les constantes de style vivent dans des modules sans directive.
+  - `cn()` (tailwind-merge) retire un `leading-*` placé avant une classe de taille de police : placer la taille d'abord.
+  - Les tailles nommées (`text-sm`…) changent aussi l'interlignage : utiliser des valeurs arbitraires (`text-[14px]`).
+  - `grid-cols-N` vaut `minmax(0, 1fr)` : écrire `grid-cols-[repeat(3,1fr)]` là où l'ancien CSS utilisait `1fr`.
+  - Les variantes `hover:` de Tailwind 4 ne s'appliquent que sous `@media (hover: hover)` : sur écran tactile, un effet de survol n'apparaît plus au toucher. C'est le seul écart de comportement de la conversion.
+- **Contour de focus des pages connectées et de l'assistant** : couleur lue dans `--focus-ring`, que fixe la page (`#e33`) ou l'assistant (rouge du thème). Chaque élément focalisable porte la classe `focusRing`. Le rendu est vérifié élément par élément, couleur, épaisseur et décalage.
+- **Deux corrections de rendu, volontaires** :
+  - la loupe du champ de recherche d'organisme recouvrait le texte saisi, car son retrait à gauche était annulé par un sélecteur plus spécifique ;
+  - les boutons désactivés de l'assistant ont retrouvé le curseur `not-allowed`.
+
+  Tout le reste est identique au pixel près, vérifié sur 4 largeurs (1280, 800, 390 et 340 px) et sur les parcours complets.
+- **Grands titres responsives** : les titres des pages connectées et le titre des pages de détail suivent la largeur de l'écran sous 444 px et 430 px. Sous ces largeurs, leur taille minimale empêchait un mot comme « ADMINISTRATION. » de tenir. Au-dessus, les tailles sont inchangées. `overflow-wrap: anywhere` ne sert plus que de filet de sécurité pour un mot saisi par un utilisateur (titre de dossier, nom d'organisme). `e2e/headings.spec.ts` vérifie, à 320, 360 et 390 px, qu'aucun titre des pages publiques et privées ne doit couper un mot.
+- **Dépendances retirées** : `@base-ui/react` et `class-variance-authority` ne servaient qu'à `components/ui/button.tsx`, composant généré par shadcn et importé nulle part ; `tw-animate-css` n'était utilisé par aucune classe. Retirer le composant, l'import et les trois paquets réduit l'installation et la surface de mise à jour sans changer le rendu.
+- **Conséquences pour shadcn** : le CLI reste en `devDependencies`, et `components.json` est inchangé (style `base-nova`, CSS `app/globals.css`). `components/ui/chart.tsx`, seul composant shadcn utilisé, ne dépend d'aucun des paquets retirés. Pour ajouter un composant :
+  - `shadcn add` réinstalle les dépendances déclarées par le composant (`@base-ui/react`, `class-variance-authority` pour le style `base-nova`) ;
+  - `tw-animate-css` n'est ajouté qu'à l'initialisation : un composant animé (`animate-in`, `fade-in`… : menus, boîtes de dialogue, info-bulles) s'afficherait sans animation. Il faut alors réinstaller le paquet et rétablir `@import 'tw-animate-css'` ;
+  - le thème ne définit que sept couleurs (fond, texte, primaire, atténué, bordure). Les jetons attendus par d'autres composants (`popover`, `card`, `accent`, `ring`, `input`, `destructive`…) n'existent pas, déjà avant ce nettoyage : ils sont à définir dans `@theme` ;
+  - le CLI peut aussi écrire des variables dans `globals.css`, par exemple `--chart-*` : relire ce fichier après chaque ajout.
+- **`WordRepeat`** est stylé par Tailwind, sans feuille dédiée ; son animation est un jeton du thème. `contain-inline-size` lui fait prendre la largeur de son conteneur au lieu de celle du texte : il ne peut plus élargir une grille ou une flexbox. Seul l'axe horizontal est rogné, pour ne pas couper les jambages.
+- **Pied de page unique** (`components/footer.tsx`), rendu par le layout racine sur toutes les pages. Il remplace les deux pieds de page précédents (pages de détail et observatoire) et réunit leurs mentions :
+  - « Observatoire citoyen indépendant. » ;
+  - « Un témoignage n'est pas un fait vérifié. » ;
+  - l'avertissement « Tout est fictif dans cette démonstration. ».
+
+  L'application ne sert que des données de démonstration : la base neuve publie les dossiers fictifs et rien ne permet d'y verser des données réelles. L'avertissement est donc toujours affiché, et le bandeau « Jeu de données fictif » de l'observatoire est conservé. `e2e/footer.spec.ts` vérifie ces mentions sur chaque page.
+
+  Le layout est une colonne flexible de hauteur `min-h-dvh` : le pied de page reste en bas de l'écran sur une page courte, sans position fixe. L'ancre `#top` est sur `<body>`. Le contour de focus devient couleur papier sur le fond rouge, où le rouge par défaut serait invisible.
+- **Le build n'ouvre pas la base** : `lib/server/db.ts` n'ouvre SQLite qu'au premier accès (objet `Proxy`), et tout accès échoue pendant `next build` (`NEXT_PHASE=phase-production-build`). Le build ne peut donc ni créer, ni migrer, ni remplir `.local-data/`, ni la base désignée par `FUCKLOG_DATA_DIR`. `lib/server/db-build.test.ts` le vérifie.
+- **Débordements à 320 px (WCAG 1.4.10)** :
+  - la grille de cartes utilise `minmax(0, 1fr)` ;
+  - l'en-tête de carte passe à la ligne sous 360 px ;
+  - les tableaux d'administration défilent dans une zone dédiée (`components/ui/table-scroll.tsx`) au lieu de toute la page.
+- **Exception ESLint** : `jsx-a11y/no-noninteractive-tabindex` désactivée sur cette zone défilante. Elle doit recevoir le focus pour être défilable au clavier (WCAG 2.1.1, règle axe `scrollable-region-focusable`) ; elle porte un rôle `region` et un nom.
+- **Styles inline conservés**, car ce sont des valeurs calculées à l'exécution sans équivalent utilitaire :
+  - largeur des barres de `data-explorer.tsx` ;
+  - couleurs de `components/ui/chart.tsx` ;
+  - durée de défilement de `WordRepeat`.
+
+**Conséquences et limites.**
+- Les classes longues rendent certains composants plus denses à lire. Les constantes nommées limitent ce coût.
+- Les tests E2E repèrent les messages par rôle et par texte, plus par classe CSS.
+- Un mot saisi plus large que l'écran reste coupé sans tiret : sans dictionnaire de césure, c'est préférable au défilement horizontal.
