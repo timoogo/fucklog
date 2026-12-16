@@ -24,7 +24,8 @@
   button, a, select { cursor:pointer }
   a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline:3px solid var(--red); outline-offset:4px }
   ::selection { background:var(--red); color:var(--paper) }
-  /* Un mot plus large que l'écran (grands titres à 320 px) passe à la ligne au lieu de faire défiler la page. */
+  /* Filet de sécurité : la taille des grands titres s'adapte à l'écran ; seul un mot saisi plus large que l'écran
+     (titre d'un dossier, nom d'un organisme) passe encore à la ligne, plutôt que de faire défiler la page. */
   h1, h2, h3 { overflow-wrap:anywhere }
 }
 

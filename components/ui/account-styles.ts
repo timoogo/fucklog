@@ -6,7 +6,11 @@
 export const focusRing = 'focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-(--focus-ring)'
 
 export const page = 'mx-auto max-w-[860px] px-6 py-12 [--focus-ring:#e33]'
-export const pageTitle = 'my-8 text-[clamp(2.5rem,7vw,5rem)] leading-none font-black'
+/**
+ * 7vw between 2.5rem and 5rem from 444px; below, 9vw so that the longest title word (« ADMINISTRATION. ») fits down
+ * to 320px instead of being cut.
+ */
+export const pageTitle = 'my-8 text-[length:max(min(9vw,2.5rem),min(7vw,5rem))] leading-none font-black'
 export const pageTitleDot = 'text-[#e33]'
 export const heading = 'mt-8 mb-4 text-[1.5rem] font-extrabold'
 export const subheading = 'mt-6 mb-2 text-[1.15rem] font-extrabold'
