@@ -17,13 +17,12 @@
 @custom-variant tiny (@media (max-width: 359px));
 /* Styles de base des balises : dans la couche base, pour que les classes Tailwind puissent les surcharger. */
 @layer base {
-  :root { --chart-1:#cf231a; color-scheme:light; --paper:#f1efe6; --ink:#161616; --red:#cf231a; --grey:#d9d6cc; --subtle:#494943 }
-  body { margin:0; background:var(--paper); color:var(--ink); font-family:var(--font-geist),Arial,sans-serif }
-  a { color:inherit; text-decoration:none }
-  button, input, select { font:inherit }
+  /* --chart-1 : couleur des graphiques (composant chart de shadcn). */
+  :root { color-scheme:light; --chart-1:var(--color-primary) }
+  a { text-decoration:none }
   button, a, select { cursor:pointer }
-  a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline:3px solid var(--red); outline-offset:4px }
-  ::selection { background:var(--red); color:var(--paper) }
+  a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline:3px solid var(--color-primary); outline-offset:4px }
+  ::selection { background:var(--color-primary); color:var(--color-background) }
   /* Filet de sécurité : la taille des grands titres s'adapte à l'écran ; seul un mot saisi plus large que l'écran
      (titre d'un dossier, nom d'un organisme) passe encore à la ligne, plutôt que de faire défiler la page. */
   h1, h2, h3 { overflow-wrap:anywhere }
