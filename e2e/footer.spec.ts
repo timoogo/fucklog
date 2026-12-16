@@ -17,6 +17,8 @@ async function expectOneFooterWithoutOverflow(page: Page, path: string) {
   const footer = page.getByRole('contentinfo')
   await expect(footer).toHaveCount(1)
   await expect(footer.getByText('UN TÉMOIGNAGE N’EST PAS UN FAIT VÉRIFIÉ.')).toBeVisible()
+  await expect(footer.getByText('Observatoire citoyen indépendant.', { exact: true })).toBeVisible()
+  await expect(footer.getByText('TOUT EST FICTIF DANS CETTE DÉMONSTRATION.')).toBeVisible()
   expect(await horizontalOverflow(page), `${path} défile horizontalement`).toBe(0)
 }
 

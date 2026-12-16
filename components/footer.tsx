@@ -21,6 +21,7 @@ export function Footer() {
         <div>
           <Link href="/" className={`text-[50px] leading-none font-[1000] tracking-[-.08em] ${link}`}>FUCKLOG<span className="text-foreground">.</span></Link>
           <p className={`mt-3.5 ${mono}`}>ON AURAIT PRÉFÉRÉ NE PAS AVOIR À EXISTER.</p>
+          <p className={`mt-1.5 ${mono}`}>Observatoire citoyen indépendant.</p>
         </div>
         <a href="#top" className={`${mono} underline underline-offset-4 ${link}`}>REMONTER ↑</a>
       </div>
