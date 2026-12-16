@@ -1,8 +1,7 @@
-/**
- * Utility class sets of the declaration wizard. The focus ring colour comes from `--focus-ring`, set by the region
- * the element is rendered in: the wizard sets the primary red, the signed-in pages their own red.
- */
-export const focusRing = 'focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-(--focus-ring)'
+import { focusRing, link, subheading } from '@/components/ui/account-styles'
+
+/** Utility class sets of the declaration wizard. The wizard sets `--focus-ring` to the primary red. */
+export { focusRing, link, subheading }
 /** Headings that receive focus after a change of view: no ring on click, a wider one from the keyboard. */
 export const focusableHeading = 'focus:outline-none focus-visible:outline-solid focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-primary'
 
@@ -30,10 +29,7 @@ export const buttonDanger = `${buttonBase} border-primary bg-primary text-white`
 /** A file input wrapped in a label that looks like a button: the ring goes on the label. */
 export const fileButton = 'has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-primary'
 export const linkButton = `m-0 cursor-pointer bg-transparent p-0 text-left font-bold text-foreground underline underline-offset-3 disabled:cursor-not-allowed disabled:opacity-60 ${focusRing}`
-export const link = `underline ${focusRing}`
 export const actions = 'flex flex-wrap items-center gap-2'
-/** Third-level heading of the signed-in pages. */
-export const subheading = 'mt-6 mb-2 text-[1.15rem] font-extrabold'
 export const badge = 'inline-block border border-foreground px-[.35rem] text-[.8rem] font-bold text-foreground'
 export const badgePublic = 'bg-foreground text-background'
 

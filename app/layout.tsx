@@ -2,7 +2,6 @@ import { Analytics } from '@vercel/analytics/next'
 import { Geist, Geist_Mono } from 'next/font/google'
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
-import './globals-local.css'
 import { Footer } from '@/components/footer'
 
 const geist = Geist({ subsets: ['latin'], variable: '--font-geist' })

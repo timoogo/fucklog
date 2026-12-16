@@ -16,7 +16,7 @@ async function setGateway(page: Page, enabled: boolean) {
   const gateway = page.getByRole('checkbox', { name: /Agent Gateway/ })
   if (enabled) await gateway.check(); else await gateway.uncheck()
   await page.getByRole('button', { name: 'ENREGISTRER LES RÉGLAGES' }).click()
-  await expect(page.locator('.local-notice[role=status]')).toHaveText('Réglages enregistrés.')
+  await expect(page.getByRole('status').filter({ hasText: 'Réglages enregistrés.' })).toHaveText('Réglages enregistrés.')
 }
 let rpcId = 0
 async function mcp(request: APIRequestContext, key: string, method: string, params?: unknown) {
@@ -42,7 +42,7 @@ test('agent gateway: key, REST, MCP, personal space, revocation and global switc
   await page.getByLabel('Nom de la clé').fill(`Agent de test ${stamp}`)
   await page.getByLabel('Compte associé').selectOption({ label: 'test@fucklog.local' })
   await page.getByRole('button', { name: 'GÉNÉRER LA CLÉ' }).click()
-  const shown = page.locator('.local-notice[role=status] pre')
+  const shown = page.getByRole('status').filter({ hasText: 'Copiez-la maintenant' }).locator('pre')
   await expect(shown).toHaveText(/^fl_/)
   const key = (await shown.textContent())?.trim() ?? ''
   await page.reload()
@@ -96,7 +96,7 @@ test('agent gateway: key, REST, MCP, personal space, revocation and global switc
   // 10. Revocation is effective immediately, on both channels
   await page.goto('/admin/debug#cles')
   await page.getByRole('button', { name: new RegExp(`^Révoquer la clé Agent de test ${stamp}`) }).click()
-  await expect(page.locator('.local-notice[role=status]')).toContainText('Clé révoquée')
+  await expect(page.getByRole('status').filter({ hasText: 'Clé révoquée' })).toContainText('Clé révoquée')
   const refused = await request.get('/api/v1/cases', { headers: auth })
   expect(refused.status()).toBe(401)
   expect((await refused.json()).error.code).toBe('API_KEY_REVOKED')

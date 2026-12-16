@@ -88,7 +88,7 @@ test('parcours complet : inscription, dossier, preuves, soumission, modération,
 
   // Soumission, sur demande explicite : le dossier n'est plus modifiable
   await page.getByRole('button', { name: 'SOUMETTRE À LA MODÉRATION' }).click()
-  await expect(page.locator('.local-notice[role=status]')).toContainText('Dossier soumis')
+  await expect(page.getByRole('status').filter({ hasText: 'Dossier soumis' })).toContainText('Dossier soumis')
   await expect(page.getByRole('navigation', { name: 'Étapes de la déclaration' })).toHaveCount(0)
   await expect(page.getByText('Le dossier est en cours d’examen et n’est plus modifiable.')).toBeVisible()
   await page.getByRole('button', { name: 'SE DÉCONNECTER' }).click()
