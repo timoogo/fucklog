@@ -17,7 +17,10 @@ import { IncidentStep } from './incident-step'
 import { NarrativeStep } from './narrative-step'
 import { OrganisationStep } from './organisation-step'
 import { useAutosave, type DraftBackup, type SaveState } from './use-autosave'
-import '@/app/declaration.css'
+import { cn } from '@/lib/utils'
+import { button, buttonSecondary, focusRing, focusableHeading, hint, kicker, link, linkButton } from './styles'
+
+const pagerButton = 'only:ml-auto small:flex-auto'
 
 export type WizardProps = {
   caseId: number; revision: number; status: DossierStatus; initialStep: StepId
@@ -36,7 +39,8 @@ function SaveIndicator({ state }: { state: SaveState }) {
   const text = state.kind === 'pending' ? 'Modifications en attente…' : state.kind === 'saving' ? 'Enregistrement…'
     : state.kind === 'error' ? 'Échec de l’enregistrement' : state.kind === 'conflict' ? 'Modifié ailleurs'
     : state.savedAt ? `Brouillon enregistré à ${time(state.savedAt)}` : 'Enregistrement automatique'
-  return <p className={`decl-save decl-save-${state.kind}`}><span className="decl-save-dot" aria-hidden="true"/>{text}</p>
+  const failed = state.kind === 'error' || state.kind === 'conflict'
+  return <p className={cn('m-0 inline-flex items-center gap-2 text-[.85rem] text-muted-foreground', failed && 'font-bold text-primary')}><span className={cn('size-[.6rem] rounded-full border-2 border-foreground bg-background', state.kind === 'saved' && 'bg-foreground', (state.kind === 'saving' || state.kind === 'pending') && 'bg-muted', failed && 'border-primary bg-primary')} aria-hidden="true"/>{text}</p>
 }
 
 /**
@@ -129,66 +133,66 @@ export function DeclarationWizard(props: WizardProps) {
   }
 
   const stepHeading = steps[index]?.label ?? ''
-  return <div className="decl" onBlur={e => { const name = e.target.id.replace(/^decl-/, '').replace(/-/g, '_'); if (e.target.id.startsWith('decl-') && !blurred.has(name)) setBlurred(new Set(blurred).add(name)) }}>
-    <div className="decl-topbar">
-      <p className="decl-kicker">DÉCLARATION · {status === 'draft' ? 'BROUILLON PRIVÉ' : status === 'rejected' ? 'DOSSIER À CORRIGER' : 'DOSSIER PRIVÉ'}</p>
+  return <div className="my-8 [--focus-ring:var(--color-primary)]" onBlur={e => { const name = e.target.id.replace(/^decl-/, '').replace(/-/g, '_'); if (e.target.id.startsWith('decl-') && !blurred.has(name)) setBlurred(new Set(blurred).add(name)) }}>
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b-2 border-foreground pb-[.6rem]">
+      <p className={kicker}>DÉCLARATION · {status === 'draft' ? 'BROUILLON PRIVÉ' : status === 'rejected' ? 'DOSSIER À CORRIGER' : 'DOSSIER PRIVÉ'}</p>
       <SaveIndicator state={autosave.state}/>
     </div>
 
-    {autosave.state.kind === 'error' && <Banner tone="error" live title="Votre brouillon n’a pas pu être enregistré." actions={<button type="button" className="decl-button-secondary" onClick={() => void autosave.flush()}>Réessayer maintenant</button>}>
+    {autosave.state.kind === 'error' && <Banner tone="error" live title="Votre brouillon n’a pas pu être enregistré." actions={<button type="button" className={buttonSecondary} onClick={() => void autosave.flush()}>Réessayer maintenant</button>}>
       <p>{autosave.state.message} Vos saisies sont conservées sur cet appareil et seront envoyées dès que possible.</p></Banner>}
     {autosave.state.kind === 'conflict' && <Banner tone="error" live title="Ce brouillon a été modifié dans un autre onglet ou sur un autre appareil." actions={<>
-      <button type="button" className="decl-button-secondary" onClick={() => window.location.reload()}>Recharger la version enregistrée</button>
-      <button type="button" className="decl-button-secondary" onClick={() => void autosave.flush(true)}>Garder ma version</button></>}>
+      <button type="button" className={buttonSecondary} onClick={() => window.location.reload()}>Recharger la version enregistrée</button>
+      <button type="button" className={buttonSecondary} onClick={() => void autosave.flush(true)}>Garder ma version</button></>}>
       <p>Rien n’a été écrasé. Recharger vous proposera de restaurer vos saisies de cet onglet.</p></Banner>}
     {offerBackup && <Banner tone="info" title="Des modifications non enregistrées ont été retrouvées sur cet appareil." actions={<>
-      <button type="button" className="decl-button-secondary" onClick={restoreBackup}>Restaurer mes modifications</button>
-      <button type="button" className="decl-button-secondary" onClick={() => { setBackupDismissed(true); draftBackup.clear(draftBackupKey(caseId)) }}>Ignorer</button></>}>
+      <button type="button" className={buttonSecondary} onClick={restoreBackup}>Restaurer mes modifications</button>
+      <button type="button" className={buttonSecondary} onClick={() => { setBackupDismissed(true); draftBackup.clear(draftBackupKey(caseId)) }}>Ignorer</button></>}>
       <p>Saisies du {new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeStyle: 'short' }).format(new Date(backup.savedAt))}.{backup.revision !== props.revision && ' La version enregistrée a changé depuis : vérifiez avant de restaurer.'}</p></Banner>}
 
-    <div className="decl-layout">
-      <nav className="decl-steps" aria-label="Étapes de la déclaration">
-        <ol>{steps.map((s, i) => {
-          const Icon = stateIcons[states[s.id]]
-          return <li key={s.id}><button type="button" onClick={() => go(s.id)} aria-current={s.id === step ? 'step' : undefined} className={`decl-step decl-step-${states[s.id]}`}>
-            <span className="decl-step-number">{i + 1}</span><span className="decl-step-label">{s.label}</span>
-            <span className="decl-step-state"><Icon size={14} aria-hidden="true"/> {stepStateLabels[states[s.id]]}</span>
+    <div>
+      <nav aria-label="Étapes de la déclaration">
+        <ol className="mb-6 grid grid-cols-5 gap-[.4rem] small:grid-cols-1">{steps.map((s, i) => {
+          const Icon = stateIcons[states[s.id]], current = s.id === step, invalid = states[s.id] === 'invalid'
+          return <li key={s.id} className="m-0"><button type="button" onClick={() => go(s.id)} aria-current={current ? 'step' : undefined} className={cn('group m-0 grid h-full w-full cursor-pointer justify-items-start gap-[.15rem] border-2 border-foreground bg-background px-[.7rem] py-[.6rem] text-left font-bold text-foreground disabled:cursor-not-allowed disabled:opacity-60 small:grid-cols-[auto_1fr_auto] small:items-center small:gap-[.6rem]', focusRing, current && 'bg-foreground text-background', invalid && 'border-primary')}>
+            <span className="font-mono text-[.8rem]">{i + 1}</span><span className="leading-[1.15] font-extrabold group-hover:underline group-hover:underline-offset-3">{s.label}</span>
+            <span className={cn('inline-flex items-center gap-1 text-[.78rem] font-semibold', current ? 'text-background' : invalid ? 'text-primary' : 'text-muted-foreground')}><Icon size={14} aria-hidden="true"/> {stepStateLabels[states[s.id]]}</span>
           </button></li>
         })}</ol>
       </nav>
 
-      <section className="decl-panel" key={step} aria-labelledby="etape-titre">
-        <p className="decl-kicker">ÉTAPE {index + 1} SUR {steps.length}</p>
-        <h2 id="etape-titre" ref={heading} tabIndex={-1}>{stepHeading}</h2>
+      <section className="border-2 border-foreground bg-white p-[clamp(1rem,3vw,2rem)] motion-safe:animate-step-enter" key={step} aria-labelledby="etape-titre">
+        <p className={kicker}>ÉTAPE {index + 1} SUR {steps.length}</p>
+        <h2 id="etape-titre" ref={heading} tabIndex={-1} className={cn('mt-1 mb-5 text-[1.75rem] font-extrabold', focusableHeading)}>{stepHeading}</h2>
 
         {step === 'organisme' && <OrganisationStep organisation={organisation} error={errors.organisation_id} notify={notify} onSelect={o => { setOrganisation(o); update({ organisation_id: o.id, organisation: o.name }) }}/>}
         {step === 'incident' && <IncidentStep draft={draft} update={update} errors={errors} categories={props.categories} consequences={props.consequences}/>}
         {step === 'recit' && <NarrativeStep draft={draft} update={update} errors={errors}/>}
         {step === 'preuves' && <EvidenceStep caseId={caseId} evidence={evidence} setEvidence={setEvidence} notify={notify}/>}
-        {step === 'validation' && <div className="decl-review">
-          <div ref={summary} tabIndex={-1} className="decl-review-status">
+        {step === 'validation' && <div className="grid gap-4">
+          <div ref={summary} tabIndex={-1} className={focusableHeading}>
             {justFinalized ? <Banner tone="success" title="Votre dossier est constitué.">
               <WordRepeat rows={1} speed={50} className="-mt-1 mb-1 text-[length:2rem] text-muted"/>
               <p>Il reste <strong>privé</strong> : rien n’a été publié, rien n’a été envoyé sur X ni à l’organisme. Vous pouvez encore le modifier, compléter sa chronologie puis, quand vous le déciderez, le soumettre à la modération.</p>
-              <p><a href="#suite-du-dossier">Voir la suite du dossier ↓</a></p>
+              <p><a className={link} href="#suite-du-dossier">Voir la suite du dossier ↓</a></p>
             </Banner> : missing.length > 0 || Object.keys(formatErrors).length > 0 ? <Banner tone={finalizeError === 'missing' ? 'error' : 'info'} live={finalizeError === 'missing'} title={finalizeError === 'missing' ? 'La déclaration ne peut pas encore être finalisée.' : 'Informations manquantes'}>
-              <ul className="decl-missing">{[...missing.map(m => ({ field: m.field, step: m.step, text: `${steps.find(s => s.id === m.step)?.label} : ${m.label}` })),
+              <ul className="mt-1 mb-0 pl-[1.2rem]">{[...missing.map(m => ({ field: m.field, step: m.step, text: `${steps.find(s => s.id === m.step)?.label} : ${m.label}` })),
                 ...Object.entries(formatErrors).map(([field, message]) => ({ field, step: fieldSteps[field as keyof typeof fieldSteps] ?? 'recit', text: message ?? '' }))].map(m =>
-                <li key={m.field}><button type="button" className="decl-link-button" onClick={() => go(m.step, fieldId(m.field))}>{m.text}</button></li>)}</ul>
+                <li key={m.field} className="my-[.3rem]"><button type="button" className={linkButton} onClick={() => go(m.step, fieldId(m.field))}>{m.text}</button></li>)}</ul>
             </Banner> : status === 'draft' ? <Banner tone="info" title="Tout est prêt.">Relisez le récapitulatif puis finalisez : le dossier sera créé en privé.</Banner>
               : <Banner tone="info" title="Ce dossier est constitué et privé.">Vos modifications sont enregistrées automatiquement.</Banner>}
           </div>
-          <CaseSummary data={{ draft, organisation, evidence }} renderEdit={(target, label) => <button type="button" className="decl-link-button" onClick={() => go(target)} aria-label={`Modifier : ${label}`}>Modifier</button>}/>
+          <CaseSummary data={{ draft, organisation, evidence }} renderEdit={(target, label) => <button type="button" className={linkButton} onClick={() => go(target)} aria-label={`Modifier : ${label}`}>Modifier</button>}/>
           {finalizeError && finalizeError !== 'missing' && <Banner tone="error" live title="Finalisation impossible">{finalizeError}</Banner>}
-          {status === 'draft' && <div className="decl-finalize">
-            <p className="decl-hint">Finaliser crée un dossier privé. Cela ne publie rien, n’envoie rien sur X et ne contacte pas l’organisme : ces actions viendront plus tard, si vous le décidez.</p>
-            <button type="button" className="decl-button" onClick={finalize} disabled={finalizing}>{finalizing ? 'Finalisation…' : 'Finaliser le dossier'}</button>
+          {status === 'draft' && <div className="grid justify-items-start gap-3 border-t-2 border-foreground pt-4">
+            <p className={hint}>Finaliser crée un dossier privé. Cela ne publie rien, n’envoie rien sur X et ne contacte pas l’organisme : ces actions viendront plus tard, si vous le décidez.</p>
+            <button type="button" className={button} onClick={finalize} disabled={finalizing}>{finalizing ? 'Finalisation…' : 'Finaliser le dossier'}</button>
           </div>}
         </div>}
 
-        <div className="decl-pager">
-          {index > 0 && <button type="button" className="decl-button-secondary" onClick={() => go(steps[index - 1]!.id)}><ArrowLeft size={16} aria-hidden="true"/> {steps[index - 1]!.label}</button>}
-          {index < steps.length - 1 && <button type="button" className="decl-button" onClick={() => go(steps[index + 1]!.id)}>{steps[index + 1]!.label} <ArrowRight size={16} aria-hidden="true"/></button>}
+        <div className="mt-8 flex flex-wrap justify-between gap-3 border-t-2 border-foreground pt-4">
+          {index > 0 && <button type="button" className={cn(buttonSecondary, pagerButton)} onClick={() => go(steps[index - 1]!.id)}><ArrowLeft size={16} aria-hidden="true"/> {steps[index - 1]!.label}</button>}
+          {index < steps.length - 1 && <button type="button" className={cn(button, pagerButton)} onClick={() => go(steps[index + 1]!.id)}>{steps[index + 1]!.label} <ArrowRight size={16} aria-hidden="true"/></button>}
         </div>
       </section>
     </div>

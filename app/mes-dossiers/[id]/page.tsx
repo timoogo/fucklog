@@ -10,7 +10,6 @@ import { CaseSummary } from '@/components/declaration/case-summary'
 import { DeclarationWizard } from '@/components/declaration/declaration-wizard'
 import { emptyDraft, parseStep, type DeclarationDraft } from '@/lib/declaration'
 import { adminCanEdit, eventKindLabels, missingForSubmission, ownerCanEdit, slugify, statusLabels } from '@/lib/dossiers'
-import '@/app/declaration.css'
 
 type SearchParams = { erreur?: string; enregistre?: string; soumis?: string; etape?: string }
 

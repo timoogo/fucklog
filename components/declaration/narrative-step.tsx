@@ -4,17 +4,20 @@ import { Pencil, Plus, X } from 'lucide-react'
 import { listLimits, normalizeKeywords, sameKeyword, suggestKeywords } from '@/lib/dossiers'
 import type { DeclarationDraft, FieldErrors } from '@/lib/declaration'
 import { Field, fieldId } from './field'
+import { buttonSecondary, chip, control, fieldset, fields, focusRing, hint, legend, requirement, statusText, textarea } from './styles'
+import { cn } from '@/lib/utils'
 
 type Props = { draft: DeclarationDraft; update: (patch: Partial<DeclarationDraft>) => void; errors: FieldErrors }
+const chipButton = `m-0 inline-flex cursor-pointer bg-transparent p-[.3rem] font-bold text-foreground ${focusRing}`
 const privateHint = 'Privé : visible par vous et la modération uniquement.'
 
 /** Étape 3 : titre et faits (obligatoires), précisions facultatives et privées, mots-clés. */
 export function NarrativeStep({ draft, update, errors }: Props) {
   const area = (field: 'description' | 'consequences_detail' | 'expectations' | 'steps_taken', label: string, options: { required?: boolean; hint: string; rows: number }) =>
     <Field id={fieldId(field)} label={label} required={options.required} optional={!options.required} hint={options.hint} error={errors[field]}>
-      {props => <textarea {...props} value={draft[field]} rows={options.rows} maxLength={field === 'description' ? 20000 : 5000} onChange={e => update({ [field]: e.target.value })}/>}
+      {props => <textarea {...props} className={textarea} value={draft[field]} rows={options.rows} maxLength={field === 'description' ? 20000 : 5000} onChange={e => update({ [field]: e.target.value })}/>}
     </Field>
-  return <div className="decl-fields">
+  return <div className={fields}>
     <Field id={fieldId('title')} label="Titre" required hint="Une phrase factuelle, publiée avec le dossier." error={errors.title}>
       {props => <input {...props} value={draft.title} maxLength={200} onChange={e => update({ title: e.target.value })}/>}
     </Field>
@@ -60,23 +63,23 @@ function KeywordEditor({ draft, onChange }: { draft: DeclarationDraft; onChange:
   }
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => { if (event.key === 'Enter') { event.preventDefault(); add(value, 'input') } }
 
-  return <fieldset className="decl-fieldset decl-keywords">
-    <legend>Mots-clés <span className="decl-optional">(facultatif)</span></legend>
-    <p className="decl-hint" id="mots-cles-aide">Ils aident à retrouver et regrouper les dossiers similaires, et sont publiés avec le dossier.</p>
-    {keywords.length > 0 && <ul className="decl-chips" ref={list} aria-label="Mots-clés retenus">{keywords.map((k, index) => <li key={k}>
+  return <fieldset className={fieldset}>
+    <legend className={legend}>Mots-clés <span className={requirement}>(facultatif)</span></legend>
+    <p className={hint} id="mots-cles-aide">Ils aident à retrouver et regrouper les dossiers similaires, et sont publiés avec le dossier.</p>
+    {keywords.length > 0 && <ul className="flex flex-wrap gap-[.4rem]" ref={list} aria-label="Mots-clés retenus">{keywords.map((k, index) => <li key={k} className={cn(chip, 'pr-1')}>
       <span>{k}</span>
-      <button type="button" onClick={() => edit(k)} aria-label={`Modifier le mot-clé ${k}`}><Pencil size={14} aria-hidden="true"/></button>
-      <button type="button" data-remove onClick={() => remove(k, index)} aria-label={`Retirer le mot-clé ${k}`}><X size={14} aria-hidden="true"/></button>
+      <button type="button" className={chipButton} onClick={() => edit(k)} aria-label={`Modifier le mot-clé ${k}`}><Pencil size={14} aria-hidden="true"/></button>
+      <button type="button" className={chipButton} data-remove onClick={() => remove(k, index)} aria-label={`Retirer le mot-clé ${k}`}><X size={14} aria-hidden="true"/></button>
     </li>)}</ul>}
-    <div className="decl-keyword-add">
+    <div className="flex flex-wrap gap-2">
       <label htmlFor={fieldId('keywords')} className="sr-only">Nouveau mot-clé</label>
-      <input ref={input} id={fieldId('keywords')} value={value} onChange={e => setValue(e.target.value)} onKeyDown={onKeyDown} maxLength={listLimits.keyword} placeholder="Nouveau mot-clé" aria-describedby="mots-cles-aide" disabled={full}/>
-      <button type="button" className="decl-button-secondary" onClick={() => add(value, 'input')} disabled={full || !value.trim()}>Ajouter</button>
+      <input ref={input} className={cn(control, 'flex-[1_1_12rem]')} id={fieldId('keywords')} value={value} onChange={e => setValue(e.target.value)} onKeyDown={onKeyDown} maxLength={listLimits.keyword} placeholder="Nouveau mot-clé" aria-describedby="mots-cles-aide" disabled={full}/>
+      <button type="button" className={buttonSecondary} onClick={() => add(value, 'input')} disabled={full || !value.trim()}>Ajouter</button>
     </div>
-    {suggestions.length > 0 && !full && <div className="decl-suggestions">
-      <p id="suggestions-aide">Suggestions tirées de votre récit, à ajouter si elles vous conviennent :</p>
-      <ul aria-labelledby="suggestions-aide">{suggestions.map(s => <li key={s}><button type="button" onClick={() => add(s, 'suggestion')} aria-label={`Ajouter le mot-clé suggéré ${s}`}><Plus size={14} aria-hidden="true"/> {s}</button></li>)}</ul>
+    {suggestions.length > 0 && !full && <div>
+      <p id="suggestions-aide" className="mt-0 mb-[.4rem] text-[.9rem]">Suggestions tirées de votre récit, à ajouter si elles vous conviennent :</p>
+      <ul className="flex flex-wrap gap-[.4rem]" aria-labelledby="suggestions-aide">{suggestions.map(s => <li key={s} className="m-0"><button type="button" className={cn('m-0 inline-flex cursor-pointer items-center gap-1 border-2 border-dashed border-foreground bg-white px-[.6rem] py-[.3rem] font-semibold text-foreground', focusRing)} onClick={() => add(s, 'suggestion')} aria-label={`Ajouter le mot-clé suggéré ${s}`}><Plus size={14} aria-hidden="true"/> {s}</button></li>)}</ul>
     </div>}
-    <p role="status" className="decl-status-text">{message}</p>
+    <p role="status" className={statusText}>{message}</p>
   </fieldset>
 }
