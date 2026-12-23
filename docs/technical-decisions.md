@@ -235,6 +235,26 @@ Aucun sélecteur CSS ne cible ces attributs : le rendu visuel est identique.
 
 **Conséquences et limites.** Les pièces (vidéos comprises) restent non chiffrées en base. Le texte de méthodologie de l'observatoire n'a pas été modifié (texte éditorial). Les dossiers antérieurs n'ont ni conséquences ni mots-clés. La sauvegarde de dernière chance à la fermeture de l'onglet peut arriver après le rechargement d'un autre onglet : le conflit est alors signalé et l'utilisateur choisit la version à garder.
 
+## FL-14 — Corrections issues de la revue de la PR #35
+
+**Contexte.** Une revue indépendante a relevé neuf défauts. Ils sont corrigés sans changement de schéma ni de dépendance.
+
+**Décisions.**
+
+- **Organisme hors catalogue** : une fiche vide envoyée par la déclaration ne change rien quand le dossier n'est lié à aucune fiche. Le nom écrit par un agent ou un modérateur est donc conservé, et affiché à l'étape Organisme.
+- **Soumission** : elle fait partie de la déclaration et attend que toutes les saisies soient enregistrées. Elle est refusée si un enregistrement échoue, si une valeur est invalide ou si des modifications retrouvées sur l'appareil attendent une décision. Les étapes sont inertes pendant l'envoi.
+- **Adresse web du service** : elle n'est plus lue par la requête publique. Seul le nom du service est public.
+- **Aperçu de la modération** : il est produit par la projection publique elle-même (`publicationPreview`), pour ne jamais s'en écarter.
+- **Organisme rejeté** : il bloque la finalisation, la soumission et la publication, sur le site, par REST et par MCP. Un nom écrit à la main qui ne correspond qu'à une fiche rejetée compte aussi comme rejeté.
+- **Catégorie « Service public »** : insérée à la création de la base seulement. Les bases existantes l'ont déjà reçue.
+- **Contrôle d'origine des API** : il n'a jamais protégé du DNS rebinding, contrairement à ce qui était écrit. Seul le texte est corrigé. Une liste d'hôtes autorisés reste à décider.
+
+**Risques résiduels, à traiter avant toute donnée réelle.**
+
+- **Pièces volumineuses** : `app/api/dossiers/[id]/preuves/route.ts` lit tout l'envoi en mémoire avant de contrôler sa taille (5 Mo, ou 25 Mo pour une vidéo). Un compte connecté peut saturer la mémoire du serveur. À traiter par une limite pendant la lecture ou devant l'application.
+- **Réponses de l'API conservées** : pour rejouer une requête, `idempotency_records` garde la réponse, contenu du dossier compris. La purge des réponses de plus de 24 heures n'a lieu qu'à la requête suivante munie d'une clé d'idempotence : sans nouvel appel, elles restent. Modifier un dossier n'efface pas ces copies.
+- **Brouillons dans `localStorage`** : une saisie non enregistrée reste en clair dans le navigateur, y compris après la déconnexion, jusqu'à son enregistrement ou son abandon. Risque sur un appareil partagé. L'effacer à la déconnexion ferait perdre des saisies : choix à faire.
+
 ## FL-14 (ancien TIM-173) — Nettoyage des styles et pied de page global
 
 **Contexte.** Harmoniser les styles autour de Tailwind, supprimer le CSS mort, rendre `WordRepeat` autonome, ajouter un pied de page commun à toutes les pages et empêcher le build de toucher à la base de développement.
