@@ -264,7 +264,7 @@ describe('limits and logs', () => {
 
   it('logs request metadata only: no key, no body, no case content', async () => {
     await rest('POST', '/cases', { body: { title: 'Titre secret 7f3a', description: 'Récit secret 7f3a' } })
-    await rest('GET', '/categories', { key: 'fl_leaked-secret-7f3a' })
+    await rest('GET', '/categories', { key: `fl_${'x'.repeat(43)}` })
     const logs = recentRequests(5)
     expect(logs[0]).toMatchObject({ channel: 'rest', operation: 'list_categories', status: 401, errorCode: 'INVALID_API_KEY', keyName: null })
     expect(logs[1]).toMatchObject({ operation: 'create_case', status: 201, userEmail: 'alice@example.test' })

@@ -104,6 +104,7 @@ Aucun sélecteur CSS ne cible ces attributs : le rendu visuel est identique.
   - Aucun `continue-on-error`, aucun `|| true`, aucun retry. Aucun déploiement.
 - Security : Gitleaks sur tout l'historique (`fetch-depth: 0`, dépôt personnel donc sans licence, commentaires de PR désactivés) et `pnpm audit --audit-level=high`.
 - Pas de `.gitleaks.toml` : il ne ferait que répéter les règles par défaut. On l'ajoutera si une allowlist devient nécessaire.
+- `.gitleaksignore` contient une seule exception, l'empreinte exacte (commit, fichier, règle, ligne) d'une clé d'agent factice, écrite dans un test qui vérifie son refus (401). Elle n'a jamais été générée par l'application et n'ouvre aucun accès. Cette empreinte ne couvre que le commit `bd9a63a`, déjà poussé et donc non réécrit : règles, seuils et fichiers analysés restent inchangés. La valeur est aussi remplacée dans le test, sinon le commit de squash sur `main`, qui a une autre empreinte, serait signalé à son tour. Toute nouvelle exception suit la même forme, jamais un fichier ni une règle entière.
 - Dependabot : mises à jour hebdomadaires npm et GitHub Actions, regroupées. Il ouvre des PR uniquement : aucune fusion automatique n'est configurée.
 - Workflow validé avec `actionlint` (shellcheck inclus).
 
