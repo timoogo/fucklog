@@ -3,9 +3,8 @@ import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import db, { passwordHash } from '@/lib/server/db'
 import { createSession, endSession, requireUser, verifyPassword, type User } from '@/lib/server/auth'
-import { missingForSubmission } from '@/lib/dossiers'
 import { getOrganisation, mergeOrganisations, rejectOrganisation, saveOrganisation, type OrganisationInput, type OrganisationStatus } from '@/lib/server/organisations'
-import { addEvent as addCaseEvent, CaseServiceError, createCase, getCase, moderateCase, removeEvent, submitCase, updateCase, type Actor, type CaseFields } from '@/lib/server/cases'
+import { addEvent as addCaseEvent, CaseServiceError, createCase, moderateCase, removeEvent, updateCase, type Actor, type CaseFields } from '@/lib/server/cases'
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim()
 function fail(path: string, message: string): never { redirect(`${path}?erreur=${encodeURIComponent(message)}`) }
@@ -52,7 +51,7 @@ async function onCase(f: FormData, run: (actor: Actor, caseId: number) => void, 
   try {
     run(actorOf(user), caseId)
   } catch (error) {
-    if (error instanceof CaseServiceError) fail(`/mes-dossiers/${caseId}`, error.code === 'INCOMPLETE_CASE' && error.details.length ? `Avant de soumettre, complétez et enregistrez : ${missingForSubmission(getCase(actorOf(user), caseId)).join(', ')}.` : error.message)
+    if (error instanceof CaseServiceError) fail(`/mes-dossiers/${caseId}`, error.message)
     throw error
   }
   refresh()
@@ -74,7 +73,6 @@ export async function newDossier() {
 }
 
 export async function saveDossier(f: FormData) { await onCase(f, (actor, id) => updateCase(actor, id, readCorrection(f)), '?enregistre=1') }
-export async function submitDossier(f: FormData) { await onCase(f, (actor, id) => submitCase(actor, id), '?soumis=1') }
 
 export async function addEvent(f: FormData) { await onCase(f, (actor, id) => addCaseEvent(actor, id, { date: str(f, 'date'), kind: str(f, 'kind'), description: str(f, 'description') })) }
 export async function deleteEvent(f: FormData) { await onCase(f, (actor, id) => removeEvent(actor, id, positiveId(str(f, 'eventId')))) }

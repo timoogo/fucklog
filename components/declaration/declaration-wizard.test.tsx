@@ -7,11 +7,12 @@ import { draftBackupKey } from '@/lib/client/draft-backup'
 import { DeclarationWizard } from './declaration-wizard'
 
 const actions = vi.hoisted(() => ({
-  saveDraft: vi.fn(), finalizeDeclaration: vi.fn(), findOrganisations: vi.fn(), createProvisionalOrganisation: vi.fn(),
+  saveDraft: vi.fn(), finalizeDeclaration: vi.fn(), submitDeclaration: vi.fn(), findOrganisations: vi.fn(), createProvisionalOrganisation: vi.fn(),
   searchOnX: vi.fn(), changeEvidenceVisibility: vi.fn(), deleteEvidence: vi.fn(), addEvidenceLink: vi.fn(),
 }))
 vi.mock('@/app/declaration-actions', () => actions)
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
+const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }))
+vi.mock('next/navigation', () => ({ useRouter: () => router }))
 
 
 const organisation = { id: 7, name: 'Régie des transports', status: 'validated' as const, x_handle: 'regie', aliases: [], website: '' }
@@ -32,7 +33,7 @@ function setup(overrides: Partial<Parameters<typeof DeclarationWizard>[0]> = {})
 beforeEach(() => {
   window.localStorage.clear()
   window.history.replaceState(null, '', '/mes-dossiers/12')
-  for (const fn of Object.values(actions)) fn.mockReset()
+  for (const fn of [...Object.values(actions), ...Object.values(router)]) fn.mockReset()
   actions.saveDraft.mockImplementation(async (_id: number, revision: number | null) => ({ ok: true, revision: (revision ?? 3) + 1 }))
 })
 
@@ -138,6 +139,85 @@ describe('finalization', () => {
     await user.click(screen.getByRole('button', { name: 'Finaliser le dossier' }))
     expect(await screen.findByText(/n’est pas finalisée/)).toBeInTheDocument()
     expect(actions.finalizeDeclaration).not.toHaveBeenCalled()
+  })
+})
+
+describe('submission to moderation', () => {
+  const submitButton = () => screen.getByRole('button', { name: 'SOUMETTRE À LA MODÉRATION' })
+  const constituted = { status: 'private', initialStep: 'recit', draft: complete, organisation } as const
+  const stored = () => JSON.parse(window.localStorage.getItem(draftBackupKey(12)) ?? 'null') as { draft: DeclarationDraft } | null
+
+  it('is offered once the dossier is constituted, not on a first draft', () => {
+    setup({ ...constituted, status: 'draft' })
+    expect(screen.queryByRole('button', { name: 'SOUMETTRE À LA MODÉRATION' })).not.toBeInTheDocument()
+  })
+
+  it('saves what was just typed before submitting', async () => {
+    actions.submitDeclaration.mockResolvedValue({ ok: true })
+    const { user } = setup(constituted)
+    await user.type(screen.getByLabelText(/^Titre/), ' corrigé')
+    await user.click(submitButton())
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/mes-dossiers/12?soumis=1'))
+    expect(actions.saveDraft).toHaveBeenLastCalledWith(12, 3, expect.objectContaining({ title: `${complete.title} corrigé` }))
+    expect(actions.saveDraft.mock.invocationCallOrder[0]).toBeLessThan(actions.submitDeclaration.mock.invocationCallOrder[0]!)
+    expect(stored()).toBeNull()
+  })
+
+  it('also saves a change made while an earlier save was still running', async () => {
+    actions.submitDeclaration.mockResolvedValue({ ok: true })
+    let finishFirst = () => {}
+    actions.saveDraft.mockImplementationOnce(() => new Promise(resolve => { finishFirst = () => resolve({ ok: true, revision: 4 }) }))
+    const { user, step } = setup(constituted)
+    await user.type(screen.getByLabelText(/^Titre/), ' A')
+    await user.click(step(/Récit/))
+    await waitFor(() => expect(actions.saveDraft).toHaveBeenCalledTimes(1))
+    await user.click(submitButton())
+    // The submission waits; nothing can be typed in the meantime.
+    expect(actions.submitDeclaration).not.toHaveBeenCalled()
+    expect(screen.getByLabelText(/^Titre/).closest('[inert]')).not.toBeNull()
+    await act(async () => finishFirst())
+    await waitFor(() => expect(actions.submitDeclaration).toHaveBeenCalledTimes(1))
+  })
+
+  it.each([
+    ['the server cannot be reached', () => Promise.reject(new Error('offline'))],
+    ['the save is refused', async () => ({ ok: false, code: 'VALIDATION_ERROR', message: 'Refusé.', details: [] })],
+    ['the dossier changed in another tab', async () => ({ ok: false, code: 'CONFLICT', message: 'Modifié ailleurs.', details: [] })],
+  ])('does not submit when %s, and keeps what was typed', async (_case, save) => {
+    actions.saveDraft.mockImplementation(save)
+    const { user } = setup(constituted)
+    await user.type(screen.getByLabelText(/^Titre/), ' corrigé')
+    await user.click(submitButton())
+    expect(await screen.findByText(/n’a pas été soumis/)).toBeInTheDocument()
+    expect(actions.submitDeclaration).not.toHaveBeenCalled()
+    expect(screen.getByLabelText(/^Titre/)).toHaveValue(`${complete.title} corrigé`)
+    expect(screen.getByLabelText(/^Titre/).closest('[inert]')).toBeNull()
+    expect(stored()?.draft.title).toBe(`${complete.title} corrigé`)
+  })
+
+  it('does not submit while a field holds a value that cannot be saved', async () => {
+    const { user } = setup({ ...constituted, initialStep: 'incident', draft: { ...complete, latitude: '45.7', longitude: '4.8' } })
+    await user.clear(screen.getByLabelText('Latitude'))
+    await user.click(submitButton())
+    expect(await screen.findByText(/n’a pas été soumis/)).toBeInTheDocument()
+    expect(actions.submitDeclaration).not.toHaveBeenCalled()
+  })
+
+  it('does not submit while changes found on this device are neither restored nor ignored', async () => {
+    window.localStorage.setItem(draftBackupKey(12), JSON.stringify({ revision: 3, savedAt: Date.now(), draft: { ...complete, title: 'Version non enregistrée' } }))
+    const { user } = setup(constituted)
+    await user.click(submitButton())
+    expect(await screen.findByText(/n’a pas été soumis/)).toBeInTheDocument()
+    expect(actions.submitDeclaration).not.toHaveBeenCalled()
+    expect(stored()?.draft.title).toBe('Version non enregistrée')
+  })
+
+  it('shows why the server refused the submission', async () => {
+    actions.submitDeclaration.mockResolvedValue({ ok: false, code: 'INCOMPLETE_CASE', message: 'Le dossier est incomplet.', details: [] })
+    const { user } = setup(constituted)
+    await user.click(submitButton())
+    expect(await screen.findByText(/Le dossier est incomplet/)).toBeInTheDocument()
+    expect(router.push).not.toHaveBeenCalled()
   })
 })
 

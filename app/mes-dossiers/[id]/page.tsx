@@ -4,7 +4,7 @@ import { requireUser } from '@/lib/server/auth'
 import { CaseServiceError, getCase, listEvents, listEvidence, type CaseRecord } from '@/lib/server/cases'
 import { referenceLists } from '@/lib/server/data'
 import { getOrganisation, listOrganizations } from '@/lib/server/organisations'
-import { addEvent, deleteEvent, moderate, saveDossier, submitDossier } from '@/app/actions'
+import { addEvent, deleteEvent, moderate, saveDossier } from '@/app/actions'
 import { AccountNav } from '@/components/account-nav'
 import { CaseSummary } from '@/components/declaration/case-summary'
 import { DeclarationWizard } from '@/components/declaration/declaration-wizard'
@@ -33,7 +33,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const draft = toDraft(d)
   const missing = missingForSubmission(d)
   const canModerate = isAdmin && (d.status === 'submitted' || d.status === 'published')
-  const constituted = d.status !== 'draft'
+
+  const timeline = <section id="suite-du-dossier" aria-labelledby="chronologie" tabIndex={-1} className={focusRing}>
+    <h2 className={heading} id="chronologie">CHRONOLOGIE, DÉMARCHES ET RÉPONSES</h2>
+    <p className={hint}>Seuls le type et la date des démarches, réponses et résolutions apparaissent publiquement ; les descriptions restent privées.</p>
+    {events.length === 0 ? <p>Aucun événement.</p> : <ol>{events.map(e => <li className={listItem} key={e.id}><strong>{e.date} · {eventKindLabels[e.kind] ?? e.kind}</strong> — {e.description}
+      {ownerEditing && <form action={deleteEvent} className={inlineForm}><input type="hidden" name="id" value={id}/><input type="hidden" name="eventId" value={e.id}/><button className={button} aria-label={`Supprimer l’événement du ${e.date}`}>SUPPRIMER</button></form>}</li>)}</ol>}
+    {ownerEditing && <form action={addEvent} className={form}><input type="hidden" name="id" value={id}/><label className={formLabel}>Date de l’événement<input className={formControl} type="date" name="date" required/></label>
+      <label className={formLabel}>Type<select className={formControl} name="kind">{Object.entries(eventKindLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+      <label className={formLabel}>Description de l’événement<textarea className={formControl} name="description" required maxLength={5000} rows={3}/></label><button className={button}>AJOUTER À LA CHRONOLOGIE</button></form>}
+  </section>
 
   return <main className={page}><AccountNav user={user} current={null}/>
     <p><Link className={link} href={isOwner ? '/mes-dossiers' : '/admin'}>← {isOwner ? 'MES DOSSIERS' : 'ADMINISTRATION'}</Link></p>
@@ -45,7 +54,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     {d.status === 'rejected' && d.moderation_note && <div className={notice}><h2 className={heading}>MOTIF DU REFUS</h2><p>{d.moderation_note}</p>{isOwner && <p>Corrigez le dossier puis soumettez-le à nouveau.</p>}</div>}
     {d.status === 'submitted' && isOwner && <p className={notice}>Le dossier est en cours d’examen et n’est plus modifiable.</p>}
 
-    {ownerEditing ? <DeclarationWizard caseId={id} revision={d.revision} status={d.status} initialStep={parseStep(p.etape)} draft={draft} organisation={organisation} evidence={evidence} {...referenceLists()}/> : <>
+    {ownerEditing ? <DeclarationWizard caseId={id} revision={d.revision} status={d.status} initialStep={parseStep(p.etape)} draft={draft} organisation={organisation} evidence={evidence} {...referenceLists()}>{timeline}</DeclarationWizard> : <>
       {canModerate && <section aria-labelledby="moderation"><h2 className={heading} id="moderation">MODÉRATION</h2>
         <p className={hint}>Relisez le récit, les justificatifs et la chronologie. La publication expose le titre, la description, l’organisme, la catégorie, les conséquences, les mots-clés, la date de l’incident, la ville ou le service en ligne, une position arrondie, les justificatifs marqués publiables et les dates des démarches et réponses. L’heure, l’adresse, les précisions et les justificatifs privés ne sont jamais publiés. Supprimez toute information personnelle avant d’approuver.</p>
         <form action={moderate} className={form}><input type="hidden" name="id" value={d.id}/><label className={formLabel}>Motif du refus (transmis au contributeur, requis pour refuser)<textarea className={formControl} name="note" rows={3} maxLength={2000}/></label>
@@ -60,21 +69,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <label className={formLabel}>Organisme<input className={formControl} name="organisation" list="organismes" defaultValue={d.organisation} maxLength={200}/></label><datalist id="organismes">{listOrganizations().map(x => <option key={x} value={x}/>)}</datalist>
           <label className={formLabel}>Ville<input className={formControl} name="city" defaultValue={d.city} maxLength={120}/></label>
           <button className={button}>ENREGISTRER</button></form></section>}
+      {timeline}
     </>}
-
-    <section id="suite-du-dossier" aria-labelledby="chronologie" tabIndex={-1} className={focusRing}>
-      <h2 className={heading} id="chronologie">CHRONOLOGIE, DÉMARCHES ET RÉPONSES</h2>
-      <p className={hint}>Seuls le type et la date des démarches, réponses et résolutions apparaissent publiquement ; les descriptions restent privées.</p>
-      {events.length === 0 ? <p>Aucun événement.</p> : <ol>{events.map(e => <li className={listItem} key={e.id}><strong>{e.date} · {eventKindLabels[e.kind] ?? e.kind}</strong> — {e.description}
-        {ownerEditing && <form action={deleteEvent} className={inlineForm}><input type="hidden" name="id" value={id}/><input type="hidden" name="eventId" value={e.id}/><button className={button} aria-label={`Supprimer l’événement du ${e.date}`}>SUPPRIMER</button></form>}</li>)}</ol>}
-      {ownerEditing && <form action={addEvent} className={form}><input type="hidden" name="id" value={id}/><label className={formLabel}>Date de l’événement<input className={formControl} type="date" name="date" required/></label>
-        <label className={formLabel}>Type<select className={formControl} name="kind">{Object.entries(eventKindLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        <label className={formLabel}>Description de l’événement<textarea className={formControl} name="description" required maxLength={5000} rows={3}/></label><button className={button}>AJOUTER À LA CHRONOLOGIE</button></form>}
-    </section>
-
-    {ownerEditing && constituted && <section aria-labelledby="soumission"><h2 className={heading} id="soumission">SOUMISSION</h2>
-      <p className={hint}>Facultatif : votre dossier reste privé tant que vous ne le soumettez pas. La modération le relira avant toute publication.</p>
-      {missing.length > 0 ? <p>Pour soumettre, complétez : {missing.join(', ')}.</p> : <p>Le dossier est complet. Une fois soumis, il n’est plus modifiable pendant l’examen.</p>}
-      <form action={submitDossier}><input type="hidden" name="id" value={id}/><button className={button}>SOUMETTRE À LA MODÉRATION</button></form></section>}
   </main>
 }

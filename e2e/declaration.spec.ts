@@ -37,6 +37,54 @@ test('a failed save keeps the typing, and a reload offers it back', async ({ pag
   await expect(page.getByRole('button', { name: 'Restaurer mes modifications' })).toHaveCount(0)
 })
 
+/** A complete, private dossier, left open on its narrative step. */
+async function constitutedCase(page: Page, title: string) {
+  const caseUrl = await newDeclaration(page)
+  await page.getByLabel(/Rechercher l’organisme concerné/).fill(title)
+  await page.getByRole('button', { name: 'Créer un organisme provisoire et continuer' }).click()
+  await expect(page.getByText(/Organisme provisoire, en attente de vérification/)).toBeVisible()
+  await stepNav(page).getByRole('button', { name: /Incident/ }).click()
+  await page.getByLabel('Catégorie principale').selectOption({ index: 1 })
+  await page.getByLabel('Date de l’incident').fill('2026-01-02')
+  await page.getByLabel('Lieu physique').check()
+  await page.getByLabel(/^Ville/).fill('Paris')
+  await stepNav(page).getByRole('button', { name: /Récit/ }).click()
+  await page.getByLabel(/^Titre/).fill(title)
+  await page.getByLabel(/^Description des faits/).fill('Récit avec NOM-PRIVE.')
+  await stepNav(page).getByRole('button', { name: /Validation/ }).click()
+  await page.getByRole('button', { name: 'Finaliser le dossier' }).click()
+  await expect(page.getByText('Votre dossier est constitué.')).toBeVisible()
+  await stepNav(page).getByRole('button', { name: /Récit/ }).click()
+  return caseUrl
+}
+const submitButton = (page: Page) => page.getByRole('button', { name: 'SOUMETTRE À LA MODÉRATION' })
+
+test('submitting right after typing sends the last version', async ({ page }) => {
+  await constitutedCase(page, 'Soumission immédiate')
+  await page.getByLabel(/^Description des faits/).fill('Récit sans le nom.')
+  await submitButton(page).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Dossier soumis' })).toBeVisible()
+  await expect(page.getByText('Récit sans le nom.')).toBeVisible()
+  await expect(page.getByText('NOM-PRIVE')).toHaveCount(0)
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('fucklog:brouillon:')))).toEqual([])
+})
+
+test('a dossier whose last changes cannot be saved is not submitted, and keeps them', async ({ page }) => {
+  const caseUrl = await constitutedCase(page, 'Soumission hors ligne')
+  await page.context().route(caseUrl + '**', route => route.request().method() === 'POST' ? route.abort('internetdisconnected') : route.continue())
+  await page.getByLabel(/^Description des faits/).fill('Récit sans le nom.')
+  await submitButton(page).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('alert').filter({ hasText: 'Le dossier n’a pas été soumis.' })).toBeVisible()
+  await expect(submitButton(page)).toBeFocused()
+  await expect(page.getByLabel(/^Description des faits/)).toHaveValue('Récit sans le nom.')
+
+  await page.context().unroute(caseUrl + '**')
+  await submitButton(page).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Dossier soumis' })).toBeVisible()
+  await expect(page.getByText('Récit sans le nom.')).toBeVisible()
+})
+
 test('a digital location asks for a service, not a place on the map', async ({ page }) => {
   await newDeclaration(page)
   await stepNav(page).getByRole('button', { name: /Incident/ }).click()

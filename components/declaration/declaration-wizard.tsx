@@ -1,10 +1,10 @@
 'use client'
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, Circle, CircleDashed } from 'lucide-react'
-import { finalizeDeclaration, saveDraft, type OrganisationOption } from '@/app/declaration-actions'
+import { finalizeDeclaration, saveDraft, submitDeclaration, type OrganisationOption } from '@/app/declaration-actions'
 import { emptyDraft, savablePayload, stepStateLabels, stepStates, type DeclarationDraft, type FieldErrors, type StepState } from '@/lib/declaration'
-import { fieldSteps, missingForFinalization, steps, type DossierStatus, type StepId } from '@/lib/dossiers'
+import { fieldSteps, missingForFinalization, missingForSubmission, steps, type DossierStatus, type StepId } from '@/lib/dossiers'
 import type { EvidenceRecord } from '@/lib/server/cases'
 import { draftBackup, draftBackupKey } from '@/lib/client/draft-backup'
 import { Banner } from '@/components/ui/banner'
@@ -16,6 +16,7 @@ import { fieldId } from './field'
 import { IncidentStep } from './incident-step'
 import { NarrativeStep } from './narrative-step'
 import { OrganisationStep } from './organisation-step'
+import { SubmissionSection } from './submission-section'
 import { useAutosave, type DraftBackup, type SaveState } from './use-autosave'
 import { cn } from '@/lib/utils'
 import { button, buttonSecondary, focusRing, focusableHeading, hint, kicker, link, linkButton } from './styles'
@@ -26,6 +27,8 @@ export type WizardProps = {
   caseId: number; revision: number; status: DossierStatus; initialStep: StepId
   draft: DeclarationDraft; organisation: OrganisationOption | null; evidence: EvidenceRecord[]
   categories: string[]; consequences: string[]
+  /** Rest of the case page, shown between the steps and the submission. */
+  children?: ReactNode
 }
 
 const stateIcons: Record<StepState, typeof Circle> = { not_started: Circle, in_progress: CircleDashed, complete: CheckCircle2, invalid: AlertCircle }
@@ -47,6 +50,7 @@ function SaveIndicator({ state }: { state: SaveState }) {
  * Déclaration d'un dossier en cinq étapes librement accessibles. Chaque modification est enregistrée automatiquement
  * en brouillon (et copiée localement en attendant), l'étape courante est conservée dans l'adresse, et la finalisation
  * crée un dossier privé : ni publication, ni message sur X, ni réclamation auprès de l'organisme.
+ * La soumission à la modération se fait ici aussi : elle attend que la dernière saisie soit enregistrée.
  */
 export function DeclarationWizard(props: WizardProps) {
   const { caseId } = props
@@ -61,6 +65,8 @@ export function DeclarationWizard(props: WizardProps) {
   const [finalizing, setFinalizing] = useState(false)
   const [finalizeError, setFinalizeError] = useState('')
   const [justFinalized, setJustFinalized] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState('')
   const [backupDismissed, setBackupDismissed] = useState(false)
   const { toasts, notify, dismiss } = useToasts()
   const onRecover = useCallback(() => notify('Enregistrement rétabli : votre brouillon est à jour.'), [notify])
@@ -125,6 +131,19 @@ export function DeclarationWizard(props: WizardProps) {
     router.refresh()
   }
 
+  async function submit() {
+    setSubmitError('')
+    if (offerBackup) { setSubmitError('Des modifications non enregistrées ont été retrouvées sur cet appareil : restaurez-les ou ignorez-les d’abord, en haut de la déclaration.'); return }
+    if (Object.keys(formatErrors).length) { setShowMissing(true); setSubmitError(`Une saisie ne peut pas être enregistrée. ${Object.values(formatErrors).join(' ')}`); return }
+    // The steps are inert until the answer comes: nothing can be typed that the submission would leave behind.
+    setSubmitting(true)
+    const saved = await autosave.settle()
+    const result = saved ? await submitDeclaration(caseId).catch(() => null) : null
+    if (result?.ok) { router.push(`/mes-dossiers/${caseId}?soumis=1`); return }
+    setSubmitting(false)
+    setSubmitError(!saved ? 'Vos dernières modifications n’ont pas pu être enregistrées. Elles sont conservées sur cet appareil : réessayez dans un instant.' : result?.message ?? 'Le serveur ne répond pas. Réessayez.')
+  }
+
   function restoreBackup() {
     if (!backup) return
     setDraft(backup.draft)
@@ -133,7 +152,7 @@ export function DeclarationWizard(props: WizardProps) {
   }
 
   const stepHeading = steps[index]?.label ?? ''
-  return <div className="my-8 [--focus-ring:var(--color-primary)]" onBlur={e => { const name = e.target.id.replace(/^decl-/, '').replace(/-/g, '_'); if (e.target.id.startsWith('decl-') && !blurred.has(name)) setBlurred(new Set(blurred).add(name)) }}>
+  return <><div className="my-8 [--focus-ring:var(--color-primary)]" inert={submitting} onBlur={e => { const name = e.target.id.replace(/^decl-/, '').replace(/-/g, '_'); if (e.target.id.startsWith('decl-') && !blurred.has(name)) setBlurred(new Set(blurred).add(name)) }}>
     <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b-2 border-foreground pb-[.6rem]">
       <p className={kicker}>DÉCLARATION · {status === 'draft' ? 'BROUILLON PRIVÉ' : status === 'rejected' ? 'DOSSIER À CORRIGER' : 'DOSSIER PRIVÉ'}</p>
       <SaveIndicator state={autosave.state}/>
@@ -198,4 +217,7 @@ export function DeclarationWizard(props: WizardProps) {
     </div>
     <Toaster toasts={toasts} onDismiss={dismiss}/>
   </div>
+  {props.children}
+  {status !== 'draft' && <SubmissionSection missing={missingForSubmission(draft)} pending={submitting} error={submitError} onSubmit={submit}/>}
+  </>
 }

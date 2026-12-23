@@ -2,7 +2,7 @@
 import { revalidatePath } from 'next/cache'
 import { requireUser } from '@/lib/server/auth'
 import {
-  addLink, CaseServiceError, finalizeCase, removeEvidence, setEvidenceVisibility, updateCase, type Actor, type CaseErrorDetail, type CaseFields, type EvidenceRecord,
+  addLink, CaseServiceError, finalizeCase, removeEvidence, setEvidenceVisibility, submitCase, updateCase, type Actor, type CaseErrorDetail, type CaseFields, type EvidenceRecord,
 } from '@/lib/server/cases'
 import { proposeOrganisation, searchOrganisations, type OrganisationRecord } from '@/lib/server/organisations'
 import { searchXAccounts, xSearchUrl, type XSearchResult } from '@/lib/server/x-search'
@@ -66,6 +66,14 @@ export async function finalizeDeclaration(caseId: number): Promise<ActionResult<
   if (!isId(caseId)) return invalidInput
   const result = await run(actor => { const row = finalizeCase(actor, caseId); return { status: row.status, revision: row.revision } })
   if (result.ok) revalidatePath('/mes-dossiers')
+  return result
+}
+
+/** Sends the stored version of the dossier to moderation: the page saves pending changes first. Never publishes. */
+export async function submitDeclaration(caseId: number): Promise<ActionResult<{ status: DossierStatus }>> {
+  if (!isId(caseId)) return invalidInput
+  const result = await run(actor => ({ status: submitCase(actor, caseId).status }))
+  if (result.ok) revalidatePath('/', 'layout')
   return result
 }
 

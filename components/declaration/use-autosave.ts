@@ -62,6 +62,12 @@ export function useAutosave({ caseId, revision, save, delay = 1200, onRecover }:
     return chain.current
   }, [caseId, key, onRecover, save])
 
+  /** Saves until nothing typed is left unsaved, including a change made while another save was running. False as soon as a save fails. */
+  const settle = useCallback(async (): Promise<boolean> => {
+    do { if (!await flush()) return false } while (unsaved.current)
+    return true
+  }, [flush])
+
   /** Records a change: local copy now, server save shortly after. */
   const changed = useCallback((draft: DeclarationDraft) => {
     unsaved.current = draft
@@ -83,5 +89,5 @@ export function useAutosave({ caseId, revision, save, delay = 1200, onRecover }:
     return () => { window.removeEventListener('beforeunload', beforeUnload); document.removeEventListener('visibilitychange', hidden); window.clearTimeout(timer.current) }
   }, [flush])
 
-  return { state, changed, flush, setRevision }
+  return { state, changed, flush, settle, setRevision }
 }
