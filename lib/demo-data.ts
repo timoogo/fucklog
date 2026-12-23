@@ -10,7 +10,7 @@ export type Dossier = {
   /** Nombre total de justificatifs (privés compris) et justificatifs explicitement rendus publics. */
   evidenceCount: number; publicEvidence: PublicEvidence[];
   /** Service en ligne concerné, pour une localisation numérique. */
-  onlineService: { name: string; url: string | null } | null;
+  onlineService: { name: string } | null;
 }
 export type PublicEvidence = { id: number; kind: 'file' | 'link'; name: string; mime: string; url: string }
 

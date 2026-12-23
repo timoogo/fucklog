@@ -73,7 +73,7 @@ describe('publicDossier', () => {
 
 describe('filterDossiers', () => {
   const lyon = dossier({ slug: 'lyon', title: 'Remboursement ÉCHOUÉ', publicationDate: '2026-11-12', supports: 3, keywords: ['guichet', 'résiliation'], consequences: ['Perte financière'] })
-  const online = dossier({ slug: 'online', organisation: 'Banque', publicationDate: '2026-09-01', fucks: 2, keywords: ['appli'], consequences: ['Perte de temps', 'Perte financière'], onlineService: { name: 'Appli Banque', url: null } }, { type: 'online', city: null, region: null, latitude: null, longitude: null, precision: 'unknown' })
+  const online = dossier({ slug: 'online', organisation: 'Banque', publicationDate: '2026-09-01', fucks: 2, keywords: ['appli'], consequences: ['Perte de temps', 'Perte financière'], onlineService: { name: 'Appli Banque' } }, { type: 'online', city: null, region: null, latitude: null, longitude: null, precision: 'unknown' })
   const items = [lyon, online]
   const slugs = (f: Partial<Filters>, ignoreBounds?: boolean) => filterDossiers(items, { ...noFilters, ...f }, ignoreBounds).map(d => d.slug)
 

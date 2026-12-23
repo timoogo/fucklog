@@ -78,7 +78,7 @@ export function IncidentStep({ draft, update, errors, categories, consequences }
       <Field id={fieldId('location_name')} label="Nom du site, de l’application ou du service" required error={errors.location_name}>
         {props => <input {...props} value={draft.location_name} maxLength={200} onChange={e => update({ location_name: e.target.value })}/>}
       </Field>
-      <Field id={fieldId('location_url')} label="Adresse web" optional hint="Commençant par https://" error={errors.location_url}>
+      <Field id={fieldId('location_url')} label="Adresse web" optional hint="Commençant par https://. Elle reste privée." error={errors.location_url}>
         {props => <input {...props} type="url" value={draft.location_url} maxLength={500} placeholder="https://" onChange={e => update({ location_url: e.target.value })}/>}
       </Field>
     </div>}

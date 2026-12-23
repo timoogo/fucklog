@@ -173,11 +173,11 @@ describe('toPublicDossier', () => {
     expect(d).toMatchObject({ keywords: ['guichet', 'rendez-vous'], consequences: ['Perte de temps'], evidenceCount: 3, publicEvidence: [{ id: 9, name: 'capture-anonymisee.png' }] })
   })
 
-  it('places a digital service online, without coordinates, and names it', () => {
-    const d = toPublicDossier({ ...row, location_type: 'digital', location_name: 'Appli Horizon', location_url: 'https://horizon.test', city: '' }, [], 0)
+  it('places a digital service online, without coordinates, and names it without its address', () => {
+    const d = toPublicDossier({ ...row, location_type: 'digital', location_name: 'Appli Horizon', city: '' }, [], 0)
     expect(d.geography).toMatchObject({ type: 'online', latitude: null, longitude: null })
     expect(d.location).toBe('En ligne · Appli Horizon')
-    expect(d.onlineService).toEqual({ name: 'Appli Horizon', url: 'https://horizon.test' })
+    expect(d.onlineService).toEqual({ name: 'Appli Horizon' })
   })
 
   it('never invents a position for an « other » location, even with stale coordinates', () => {

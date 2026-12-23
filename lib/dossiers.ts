@@ -189,7 +189,7 @@ export function detectEvidenceType(bytes: Uint8Array, declared: string): Evidenc
 export type PublishedRow = {
   id: number; title: string; description: string; organisation: string; category: string; incident_date: string; city: string; latitude: number | null; longitude: number | null; published_at: string | null
   /** Colonnes ajoutées par la déclaration en étapes ; absentes, elles valent vide (dossiers antérieurs). Listes stockées en JSON. */
-  location_type?: string; location_name?: string; location_url?: string; keywords?: string; consequences?: string
+  location_type?: string; location_name?: string; keywords?: string; consequences?: string
 }
 const jsonList = (value: string | undefined): string[] => { try { const parsed: unknown = JSON.parse(value || '[]'); return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [] } catch { return [] } }
 /** Type de localisation effectif : les dossiers antérieurs à la déclaration typée ont seulement une ville. */
@@ -199,7 +199,7 @@ export type PublicEvent = { date: string; kind: string }
 /**
  * Projection publique d'un dossier publié. Seuls les champs relus par la modération sont exposés :
  * ni propriétaire, ni pièces privées, ni description des événements (seulement leur type et leur date),
- * ni adresse, heure, précisions de lieu, conséquences détaillées, attentes ou démarches décrites.
+ * ni adresse (postale ou web), heure, précisions de lieu, conséquences détaillées, attentes ou démarches décrites.
  */
 export function toPublicDossier(row: PublishedRow, events: PublicEvent[], evidenceCount: number, publicEvidence: PublicEvidence[] = []): Dossier {
   const publicationDate = (row.published_at ?? '').slice(0, 10)
@@ -217,7 +217,7 @@ export function toPublicDossier(row: PublishedRow, events: PublicEvent[], eviden
     publicationDate, incidentDate: row.incident_date || null, firstResponseDate, resolutionDate, geography,
     evidence: evidenceCount > 0 ? 'available' : 'unavailable', evidenceCount, publicEvidence,
     keywords: jsonList(row.keywords), consequences: jsonList(row.consequences),
-    onlineService: online && row.location_name ? { name: row.location_name, url: row.location_url || null } : null,
+    onlineService: online && row.location_name ? { name: row.location_name } : null,
     statusHistory: timeline.map(e => ({ status: eventKindLabels[e.kind as EventKind], date: e.date })),
     status: resolutionDate ? 'Résolu' : firstResponseDate ? 'Réponse reçue' : 'Sans réponse',
     supports: 0, fucks: 0, narrative: row.description.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean),

@@ -16,7 +16,6 @@ export default async function DossierPage({ params }: { params: Promise<{ slug: 
     <div className={sectionKicker}>DOSSIER DE TEST · {d.category}</div>
     <h1 className={detailTitle}>{d.title}<span className="text-primary">.</span></h1>
     <p>Publié le {d.date} · {d.location}{d.incidentDate && <> · Incident du {formatDate(d.incidentDate)}</>}</p>
-    {d.onlineService?.url && <p>Service concerné : <a href={d.onlineService.url} target="_blank" rel="noopener noreferrer nofollow" className={textLink}>{d.onlineService.name} (nouvel onglet)</a></p>}
     <DossierTags dossier={d}/>
     <p className={demoNotice}>Environnement local : ce contenu doit être une donnée de test. Un témoignage ne constitue pas un fait vérifié.</p>
     <section className={detailSection}><h2 className={detailSectionTitle}>Ce qu’il s’est passé</h2>{d.narrative.map((p, i) => <p key={i} className={detailText}>{p}</p>)}</section>
