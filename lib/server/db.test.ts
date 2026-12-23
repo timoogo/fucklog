@@ -3,7 +3,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 /** A database as written by the version before the declaration in steps (schema v2). */
 function legacyDatabase(dir: string) {
@@ -56,5 +56,18 @@ describe('migration v3', () => {
   it('leaves foreign keys enforced after migrating', () => {
     expect(db.prepare('PRAGMA foreign_keys').get()).toEqual({ foreign_keys: 1 })
     expect(() => db.prepare('INSERT INTO evidence (dossier_id,name,mime,content) VALUES (999,?,?,?)').run('x', 'text/plain', new Uint8Array([1]))).toThrow()
+  })
+})
+
+describe('category offered by default', () => {
+  const offered = (database: DatabaseSync) => database.prepare("SELECT COUNT(*) AS n FROM categories WHERE name='Service public'").get()
+  const restart = async () => { vi.resetModules(); return (await import('@/lib/server/db')).default }
+
+  it('is offered by a new database, and stays removed after a restart', async () => {
+    process.env.FUCKLOG_DATA_DIR = mkdtempSync(join(tmpdir(), 'fucklog-category-'))
+    const first = await restart()
+    expect(offered(first)).toEqual({ n: 1 })
+    first.prepare("DELETE FROM categories WHERE name='Service public'").run()
+    expect(offered(await restart())).toEqual({ n: 0 })
   })
 })

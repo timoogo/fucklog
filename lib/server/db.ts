@@ -97,6 +97,8 @@ function migrate(db: DatabaseSync) {
         db.prepare('INSERT OR IGNORE INTO organisations (name) VALUES (?)').run(d.organisation)
         db.prepare('INSERT OR IGNORE INTO categories (name) VALUES (?)').run(d.category)
       }
+      // Offered once, when the database is created: administrators may remove it afterwards.
+      db.prepare('INSERT OR IGNORE INTO categories (name) VALUES (?)').run('Service public')
       db.exec('PRAGMA user_version = 1')
     }
     if (version < 2) {
@@ -137,7 +139,6 @@ function open(): DatabaseSync {
   createSchema(db)
   createLocalAccounts(db)
   migrate(db)
-  db.prepare('INSERT OR IGNORE INTO categories (name) VALUES (?)').run('Service public')
   connection = db
   return db
 }
