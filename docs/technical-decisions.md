@@ -2,6 +2,23 @@
 
 Journal des décisions d'infrastructure. Chaque entrée indique le contexte, la décision et ses conséquences.
 
+Les tickets Linear portent désormais des identifiants `FL-xxx`. `TIM-173` correspond à `FL-14`. Les titres `TIM-160` et `TIM-161` gardent leur ancien identifiant, faute de correspondance confirmée.
+
+## FL-8 — Architecture cible
+
+**Contexte.** Les choix structurants ont été validés par le responsable produit (FL-8, issue GitHub #14). Le code actuel n'en met aucun en œuvre : c'est un MVP intermédiaire.
+
+| Domaine | MVP actuel | Cible validée |
+|---|---|---|
+| Persistance | SQLite (`node:sqlite`), migrations par `PRAGMA user_version` | PostgreSQL et Drizzle ORM, migrations versionnées ; PostGIS à étudier ; aucun fournisseur imposé |
+| Authentification | Comptes et sessions maison | Better Auth, auto-hébergeable ; identité de connexion séparée de l'identité publique |
+| Preuves | BLOB en base, non chiffrés | Stockage privé derrière une interface commune, adaptateurs local et S3 interchangeables ; métadonnées dans PostgreSQL |
+| Hébergement | Local uniquement | Architecture portable, fournisseur à décider |
+
+**Restent à préciser** : modalités de connexion et MFA, chiffrement et analyse des fichiers, journalisation, localisation des données, fournisseur d'hébergement.
+
+**Conséquences.** Pas de nouvelle dépendance structurante à SQLite ou à l'authentification maison au-delà des besoins du MVP. La migration fera l'objet de tickets dédiés. Aucune donnée réelle avant qu'elle soit faite et que les exigences de sécurité soient documentées.
+
 ## TIM-160 — Versions de Node et pnpm
 
 **Contexte.** `packageManager` déclarait `pnpm@12.3.4` alors que l'installation et le build validés utilisaient pnpm 11.21.0. `pnpm-workspace.yaml` contenait `pmOnFail: ignore`, qui faisait ignorer silencieusement cet écart. Aucune version de Node n'était déclarée (Node 26 en local).
@@ -105,6 +122,7 @@ Aucun sélecteur CSS ne cible ces attributs : le rendu visuel est identique.
 - Security : Gitleaks sur tout l'historique (`fetch-depth: 0`, dépôt personnel donc sans licence, commentaires de PR désactivés) et `pnpm audit --audit-level=high`.
 - Pas de `.gitleaks.toml` : il ne ferait que répéter les règles par défaut. On l'ajoutera si une allowlist devient nécessaire.
 - `.gitleaksignore` contient une seule exception, l'empreinte exacte (commit, fichier, règle, ligne) d'une clé d'agent factice, écrite dans un test qui vérifie son refus (401). Elle n'a jamais été générée par l'application et n'ouvre aucun accès. Cette empreinte ne couvre que le commit `d107671` (`bd9a63a` avant la réécriture des messages de la branche) : règles, seuils et fichiers analysés restent inchangés. La valeur est aussi remplacée dans le test, sinon le commit de squash sur `main`, qui a une autre empreinte, serait signalé à son tour. Toute nouvelle exception suit la même forme, jamais un fichier ni une règle entière.
+- **Limite connue de Gitleaks en CI, non corrigée.** D'après son code, gitleaks-action v3.0.0 demande la liste des commits de la PR sans pagination : l'API GitHub n'en renvoie que 30, et l'analyse s'arrête au trentième. Sur une PR plus longue, le job peut être vert alors que les derniers commits n'ont pas été lus. Après la fusion, le commit de squash est analysé en entier, mais le contenu est alors déjà sur `main`. En attendant une correction, lancer avant la fusion : `gitleaks detect --redact --log-opts="origin/main..HEAD"`.
 - Dependabot : mises à jour hebdomadaires npm et GitHub Actions, regroupées. Il ouvre des PR uniquement : aucune fusion automatique n'est configurée.
 - Workflow validé avec `actionlint` (shellcheck inclus).
 
@@ -167,9 +185,9 @@ Aucun sélecteur CSS ne cible ces attributs : le rendu visuel est identique.
 
 ## MVP fonctionnel local — persistance, comptes, modération
 
-**Contexte.** Le MVP doit être utilisable en local (compte, dossier, preuves, modération, publication) sans bloquer sur les arbitrages d'hébergement et de protection des données, non tranchés. Uniquement des données de test.
+**Contexte.** Le MVP doit être utilisable en local (compte, dossier, preuves, modération, publication) sans attendre la mise en œuvre de l'architecture cible (voir FL-8). Il s'agit d'une étape intermédiaire. Uniquement des données de test.
 
-**Décisions (simples et réversibles).**
+**Décisions (simples, réversibles et provisoires).**
 
 - **Aucune nouvelle dépendance.** Persistance avec `node:sqlite` (intégré à Node 24), fichier `.local-data/fucklog.sqlite` (ignoré par Git, `FUCKLOG_DATA_DIR` pour le déplacer, utilisé par les tests E2E). Les pièces sont stockées en BLOB, **non chiffrées**.
 - **Schéma versionné** par `PRAGMA user_version`, migrations dans une transaction `BEGIN IMMEDIATE` (le build lance plusieurs processus). v1 : colonne `moderation_note` et, sur une base vide, publication des quatre exemples fictifs de `lib/demo-data.ts` pour que l'observatoire ne soit pas vide.
@@ -198,13 +216,13 @@ Aucun sélecteur CSS ne cible ces attributs : le rendu visuel est identique.
 
 **Conséquences.** Migration v2 purement additive (quatre tables), réversible en supprimant ces tables. Pas de limitation des échecs d'authentification par adresse IP, journal non infalsifiable, pas de chiffrement au repos : à traiter avant toute exposition publique. Intégration Muse non testée. Détails : `docs/agent-gateway.md`.
 
-## TIM-173 — Déclaration en étapes
+## FL-14 (ancien TIM-173) — Déclaration en étapes
 
 **Contexte.** Remplacer le formulaire unique de dossier par une déclaration en cinq étapes (organisme, incident, récit, preuves, validation), avec sauvegarde automatique, organismes provisoires, recherche X facultative, justificatifs sécurisés et données réutilisables dans l'observatoire, sans refaire l'application ni changer son identité visuelle.
 
 **Décisions.**
 
-- **Schéma v3** (migration `migrateDeclaration`, dans la transaction de migration, clés étrangères désactivées le temps de reconstruire les tables puis `PRAGMA foreign_key_check`). Table `organisations` reconstruite (alias, identifiant X, site, description, statut `validated` / `provisional` / `rejected`) : les entrées existantes deviennent validées, les organismes saisis librement dans des dossiers deviennent provisoires et liés. Table `consequences` (référentiel administrable). `dossiers` reconstruite : `organisation_id`, conséquences et mots-clés en JSON, heure, localisation typée (`physical` / `digital` / `other`, les dossiers avec une ville deviennent `physical`), précisions privées, `revision`, `updated_at`, statut `private`. `evidence` reconstruite : liens externes, visibilité (`private` par défaut), version anonymisée (`original_id`, une seule par original, suppression en cascade). Les dossiers, pièces et événements existants sont conservés (test `lib/server/db.test.ts`). Migration non réversible automatiquement : sauvegarder `.local-data/` avant mise à jour.
+- **Schéma v3** (migration `migrateDeclaration`, dans la transaction de migration, clés étrangères désactivées le temps de reconstruire les tables puis `PRAGMA foreign_key_check`). Table `organisations` reconstruite (alias, identifiant X, site, description, statut `validated` / `provisional` / `rejected`) : les entrées existantes deviennent validées, les organismes saisis librement dans des dossiers deviennent provisoires et liés. Table `consequences` (référentiel administrable). `dossiers` reconstruite : `organisation_id`, conséquences et mots-clés en JSON, heure, localisation typée (`physical` / `digital` / `other`, les dossiers avec une ville deviennent `physical`), précisions privées, `revision`, `updated_at`, statut `private`. `evidence` reconstruite : liens externes, visibilité (`private` par défaut), version anonymisée (`original_id`, une seule par original, suppression en cascade). Les dossiers, pièces et événements existants sont conservés (test `lib/server/db.test.ts`). Migration non réversible automatiquement : avant la mise à jour, faire une sauvegarde cohérente avec SQLite, `sqlite3 .local-data/fucklog.sqlite ".backup '<destination>'"`, puis la contrôler avec `PRAGMA integrity_check`. Ne pas copier les fichiers à chaud : la base est en mode WAL et le fichier `.sqlite` seul peut être incomplet.
 - **Statut « privé »** : la finalisation fait passer un brouillon complet à `private`. Elle ne soumet, ne publie, ne poste et ne contacte rien. La soumission reste une action distincte ; l'API des agents peut toujours soumettre depuis un brouillon.
 - **Ce qui devient public** : conséquences, mots-clés, nom du service en ligne et pièces explicitement marquées publiables. Restent privés : heure, adresse, URL et précisions du lieu, conséquences détaillées, attentes, démarches décrites. Un original doté d'une version anonymisée ne peut pas être rendu public (contrôle serveur) ; une pièce publique n'est servie anonymement que si le dossier est publié (`/api/preuves/[id]`).
 - **Sauvegarde automatique** : déclenchée par les modifications (regroupées 1,2 s, envoyées tout de suite au changement d'étape), une seule requête à la fois, avec contrôle de `revision` (refus `CONFLICT` plutôt qu'écrasement d'un autre onglet). Chaque modification est copiée dans `localStorage` jusqu'à son enregistrement : un échec, une coupure ou un onglet fermé ne perd rien, et la copie est proposée (jamais appliquée d'office) au retour. Les champs invalides sont retirés de la sauvegarde et signalés, le reste est enregistré. Pas de toast par sauvegarde : un indicateur discret.
@@ -217,7 +235,7 @@ Aucun sélecteur CSS ne cible ces attributs : le rendu visuel est identique.
 
 **Conséquences et limites.** Les pièces (vidéos comprises) restent non chiffrées en base. Le texte de méthodologie de l'observatoire n'a pas été modifié (texte éditorial). Les dossiers antérieurs n'ont ni conséquences ni mots-clés. La sauvegarde de dernière chance à la fermeture de l'onglet peut arriver après le rechargement d'un autre onglet : le conflit est alors signalé et l'utilisateur choisit la version à garder.
 
-## TIM-173 — Nettoyage des styles et pied de page global
+## FL-14 (ancien TIM-173) — Nettoyage des styles et pied de page global
 
 **Contexte.** Harmoniser les styles autour de Tailwind, supprimer le CSS mort, rendre `WordRepeat` autonome, ajouter un pied de page commun à toutes les pages et empêcher le build de toucher à la base de développement.
 
