@@ -25,7 +25,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@vercel/analytics": "1.6.1",
+    "@vercel/analytics": "2.0.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.16.0",
     "maplibre-gl": "^6.21.0",
