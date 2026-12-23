@@ -109,7 +109,7 @@ Conséquences pour Claude :
 - Ne jamais présenter ces garde-fous comme une protection.
 - Ne jamais utiliser `--no-verify` ni désactiver le hook.
 - Si le job Security signale un push direct, le signaler immédiatement au propriétaire.
-- Une vraie protection serveur exige GitHub Pro ou un dépôt public (voir `docs/technical-decisions.md`, section TIM-161, ancien identifiant).
+- Une vraie protection serveur exige GitHub Pro ou un dépôt public (voir `docs/technical-decisions.md`, section FL-2).
 
 ## CI
 
@@ -119,7 +119,7 @@ Conséquences pour Claude :
 
 ## Linear
 
-- Chaque tâche correspond à un ticket Linear du projet FuckLog (identifiants `FL-xxx`). Les identifiants `TIM-xxx` sont les anciens : ils restent dans les branches et les commits existants, mais ne servent plus pour les nouveaux. `TIM-173` correspond à `FL-14`. Ne jamais déduire une autre correspondance : la demander au propriétaire.
+- Chaque tâche correspond à un ticket Linear du projet FuckLog (identifiants `FL-xxx`). Les identifiants `TIM-xxx` sont les anciens : ils restent dans les branches et les commits existants, mais ne servent plus pour les nouveaux. Correspondances confirmées : `TIM-160` → `FL-1`, `TIM-161` → `FL-2`, `TIM-173` → `FL-14`. Ne jamais déduire une autre correspondance : la demander au propriétaire.
 - L'identifiant figure dans le nom de branche, dans le pied de chaque commit et dans le titre ou la description de la PR.
 - En fin de ticket, produire un rapport : modifications, résultats des vérifications, problèmes d'accessibilité, risques résiduels, liste des commits.
 - Le connecteur Linear (MCP) est configuré séparément. Son absence ne bloque pas le travail : l'identifiant du ticket est alors fourni par le propriétaire.

@@ -2,7 +2,7 @@
 
 Journal des décisions d'infrastructure. Chaque entrée indique le contexte, la décision et ses conséquences.
 
-Les tickets Linear portent désormais des identifiants `FL-xxx`. `TIM-173` correspond à `FL-14`. Les titres `TIM-160` et `TIM-161` gardent leur ancien identifiant, faute de correspondance confirmée.
+Les tickets Linear portent désormais des identifiants `FL-xxx`. Correspondances confirmées : `TIM-160` → `FL-1`, `TIM-161` → `FL-2`, `TIM-173` → `FL-14`. L'ancien identifiant reste indiqué dans les titres, car les branches et les commits existants le portent.
 
 ## FL-8 — Architecture cible
 
@@ -19,7 +19,7 @@ Les tickets Linear portent désormais des identifiants `FL-xxx`. `TIM-173` corre
 
 **Conséquences.** Pas de nouvelle dépendance structurante à SQLite ou à l'authentification maison au-delà des besoins du MVP. La migration fera l'objet de tickets dédiés. Aucune donnée réelle avant qu'elle soit faite et que les exigences de sécurité soient documentées.
 
-## TIM-160 — Versions de Node et pnpm
+## FL-1 (ancien TIM-160) — Versions de Node et pnpm
 
 **Contexte.** `packageManager` déclarait `pnpm@12.3.4` alors que l'installation et le build validés utilisaient pnpm 11.21.0. `pnpm-workspace.yaml` contenait `pmOnFail: ignore`, qui faisait ignorer silencieusement cet écart. Aucune version de Node n'était déclarée (Node 26 en local).
 
@@ -38,7 +38,7 @@ Les tickets Linear portent désormais des identifiants `FL-xxx`. `TIM-173` corre
 - `packageManager` modifié → pnpm s'exécute dans la version déclarée.
 - `pnpm exec node -v` et le `node` résolu par les scripts → `v24.24.0` (Node 26 installé globalement).
 
-## TIM-160 — Dépendances
+## FL-1 (ancien TIM-160) — Dépendances
 
 - Suppression de `cn` : aucun import. `lib/utils.ts` définit sa propre fonction `cn` (clsx + tailwind-merge).
 - `shadcn` déplacé en `devDependencies` (CLI de génération de composants, jamais importé à l'exécution), plage `^4.11.0` conservée.
@@ -51,7 +51,7 @@ Les tickets Linear portent désormais des identifiants `FL-xxx`. `TIM-173` corre
 
 Aucune autre version de paquet n'a changé : l'ensemble des clés `packages` est identique avant et après, à `cn` et `node` près.
 
-## TIM-160 — TypeScript strict
+## FL-1 (ancien TIM-160) — TypeScript strict
 
 - `strict` était déjà actif. Ajout de `noUncheckedIndexedAccess`, `noImplicitOverride` et `noFallthroughCasesInSwitch`.
 - `typescript.ignoreBuildErrors` supprimé de `next.config.mjs` : `next build` échoue désormais sur toute erreur de type.
@@ -60,13 +60,13 @@ Aucune autre version de paquet n'a changé : l'ensemble des clés `packages` est
   - le calcul de la plage d'un mois, déplacé de `components/data-explorer.tsx` vers `monthRange()` dans `lib/observatory.ts` pour être testable.
 - Comportement inchangé pour toutes les entrées existantes : les tests de caractérisation, écrits avant le refactoring, passent avant et après.
 
-## TIM-160 — ESLint
+## FL-1 (ancien TIM-160) — ESLint
 
 - ESLint 10 en flat config (`eslint.config.mjs`) : `eslint-config-next` (core-web-vitals et typescript) et toutes les règles recommandées de `eslint-plugin-jsx-a11y` (Next n'en active que quelques-unes). Next 16 ne fournit plus `next lint` : le script `lint` appelle le CLI ESLint avec `--max-warnings 0`.
 - `react/jsx-no-comment-textnodes` : les libellés visibles `// ERREUR`, `// ERREUR 404` et `// PAS ENCORE OUVERT` sont écrits `{'// …'}`. Le texte rendu est identique.
 - `react-hooks/set-state-in-effect` dans `IncidentMap` : exception ligne par ligne justifiée. Le constructeur MapLibre lève une exception de façon synchrone quand WebGL est indisponible ; l'effet reporte alors l'état d'un système externe, ce qui est l'usage prévu des effets. Restructurer le composant (ref callback ou détection WebGL via `useSyncExternalStore`) modifierait la sémantique de détection d'erreur : ce choix est laissé à un ticket dédié.
 
-## TIM-160 — Correctifs de sécurité des dépendances
+## FL-1 (ancien TIM-160) — Correctifs de sécurité des dépendances
 
 `pnpm audit --audit-level=high` échouait **dès le lockfile d'origine** (commit `71c8f68`) : 1 critique et 4 élevées, toutes dans des outils de développement.
 
@@ -80,13 +80,13 @@ Aucune autre version de paquet n'a changé : l'ensemble des clés `packages` est
 - Résultat : `pnpm audit` → aucune vulnérabilité connue, tous niveaux confondus.
 - Aucun `overrides` ni aucune exclusion d'avis : les corrections passent uniquement par les plages semver déjà déclarées.
 
-## TIM-160 — ESLint 9 plutôt que 10
+## FL-1 (ancien TIM-160) — ESLint 9 plutôt que 10
 
 ESLint 10 ne figure pas dans les plages de peers de `eslint-plugin-react`, `eslint-plugin-import` et `eslint-plugin-jsx-a11y`, embarqués par `eslint-config-next` 16.4.6 (qui demande `eslint >=9`). Le choix se porte donc sur ESLint `^9.39.5`. `pnpm peers check` ne signale aucun problème.
 
 **Risque résiduel** : la branche 9 d'ESLint est marquée comme n'étant plus maintenue. Il faudra passer à ESLint 10 dès que les plugins de `eslint-config-next` le supporteront. Dependabot ouvrira la PR correspondante.
 
-## TIM-160 — Tests E2E et accessibilité
+## FL-1 (ancien TIM-160) — Tests E2E et accessibilité
 
 - Playwright lance le **build de production** (`next build && next start`) sur le port 3217, modifiable avec `E2E_PORT`. `reuseExistingServer: false` : en local, une autre application Next occupait le port 3100 et était testée silencieusement à la place de FuckLog. Aucun retry, pour ne pas masquer d'instabilité.
 - `e2e/accessibility.spec.ts` : scan axe-core de chaque route avec les tags WCAG 2.0, 2.1 et 2.2 A/AA. Un scan automatique ne vaut pas certification WCAG.
@@ -112,7 +112,7 @@ Aucun sélecteur CSS ne cible ces attributs : le rendu visuel est identique.
 - Carte : toute la sélection visible est disponible sous forme de liste de boutons, et les dossiers non localisables sous forme de liens. Les clusters et les points ne sont utilisables qu'à la souris, mais la liste couvre la même information.
 - Graphique : les liens mensuels (`.month-links`) en donnent l'équivalent textuel, utilisable au clavier.
 
-## TIM-160 — CI et sécurité
+## FL-1 (ancien TIM-160) — CI et sécurité
 
 - `.github/workflows/ci.yml` : six jobs indépendants et parallèles (Lint, Typecheck, Unit & Integration, E2E, Build, Security), déclenchés sur chaque pull request et sur chaque push vers `main`.
   - `permissions: {}` au niveau du workflow. Chaque job reçoit `contents: read`, et Security reçoit en plus `pull-requests: read` (gitleaks-action liste les commits de la PR). `persist-credentials: false` sur chaque checkout.
@@ -126,7 +126,7 @@ Aucun sélecteur CSS ne cible ces attributs : le rendu visuel est identique.
 - Dependabot : mises à jour hebdomadaires npm et GitHub Actions, regroupées. Il ouvre des PR uniquement : aucune fusion automatique n'est configurée.
 - Workflow validé avec `actionlint` (shellcheck inclus).
 
-## TIM-161 — Garde-fous de `main` sans protection serveur
+## FL-2 (ancien TIM-161) — Garde-fous de `main` sans protection serveur
 
 **Contexte.** Le dépôt `timoogo/fucklog` est privé, sur un compte GitHub Free. Les rulesets et la protection de branche classique y sont indisponibles : `GET /repos/timoogo/fucklog/rulesets` et `GET /repos/timoogo/fucklog/branches/main/protection` répondent HTTP 403 « Upgrade to GitHub Pro or make this repository public to enable this feature ». Le dépôt doit rester privé.
 
