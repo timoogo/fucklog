@@ -91,7 +91,10 @@ function prepareCase(fields: CaseFields, current: CaseRecord | null): Writable {
   } : {}
   const value = validateCase({ ...base, ...fields })
   let organisationId = current?.organisation_id ?? null
-  if (fields.organisation_id !== undefined) {
+  if (fields.organisation_id === '' && organisationId === null) {
+    // The web declaration sends every field on each save: no entry was linked and none is chosen, so a name written by an agent or a moderator stays.
+    value.organisation = current?.organisation ?? ''
+  } else if (fields.organisation_id !== undefined) {
     const id = Number(fields.organisation_id)
     const organisation = fields.organisation_id === '' ? null : getOrganisation(id)
     if (fields.organisation_id !== '' && (!organisation || (organisation.status === 'rejected' && id !== current?.organisation_id))) {

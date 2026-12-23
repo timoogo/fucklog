@@ -7,6 +7,8 @@ import { handleRestRequest } from '@/lib/server/rest-api'
 import { handleMcpRequest } from '@/lib/server/mcp-server'
 import { apiPermissions, type ApiPermission } from '@/lib/agent-api'
 import { buildOpenApiDocument } from '@/lib/openapi'
+import { emptyDraft, savablePayload } from '@/lib/declaration'
+import { getCase, updateCase } from '@/lib/server/cases'
 
 const origin = 'http://localhost:3000'
 function newUser(email: string, role: 'user' | 'admin' = 'user') {
@@ -323,5 +325,24 @@ describe('OpenAPI document', () => {
     expect(document.paths['/cases']?.post?.operationId).toBe('create_case')
     expect(document.paths['/cases/{caseId}/evidence/{evidenceId}']?.delete?.operationId).toBe('remove_evidence')
     expect(Object.values(document.paths).flatMap(Object.values)).toHaveLength(14)
+  })
+})
+
+describe('one case shared between an agent and the web declaration', () => {
+  const owner = { userId: alice, isAdmin: false }
+  /** What the browser sends when the owner edits one field: the whole draft, as loaded from the case. */
+  function saveFromBrowser(id: number, title: string) {
+    const c = getCase(owner, id)
+    const { payload } = savablePayload({ ...emptyDraft, title, description: c.description, organisation: c.organisation, organisation_id: c.organisation_id, category: c.category, incident_date: c.incident_date, city: c.city })
+    updateCase(owner, id, payload, { expectedRevision: c.revision })
+  }
+
+  it.each(['REST', 'MCP'])('keeps an organisation missing from the catalogue that was written through %s', async channel => {
+    const body = { title: 'Dossier d’agent', description: 'Récit.', organization: `Société Hors Catalogue ${channel}`, category: 'Transport', incidentDate: '2026-12-11' }
+    const id: number = channel === 'REST' ? (await rest('POST', '/cases', { body })).body.data.case.id : (await callTool('create_case', body)).body.result.structuredContent.data.case.id
+    saveFromBrowser(id, 'Titre corrigé sur le site')
+    const expected = { title: 'Titre corrigé sur le site', organization: body.organization, missingFields: [] }
+    expect((await rest('GET', `/cases/${id}`)).body.data.case).toMatchObject(expected)
+    expect((await callTool('get_case', { caseId: id })).body.result.structuredContent.data.case).toMatchObject(expected)
   })
 })

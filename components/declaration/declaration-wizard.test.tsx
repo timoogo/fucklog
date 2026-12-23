@@ -142,6 +142,15 @@ describe('finalization', () => {
 })
 
 describe('organisation step', () => {
+  it('shows an organisation missing from the catalogue, and keeps it when another field is saved', async () => {
+    const { user, step } = setup({ draft: { ...complete, organisation: 'Société Hors Catalogue', organisation_id: null } })
+    expect(screen.getByText(/« Société Hors Catalogue »/)).toBeInTheDocument()
+    await user.click(step(/Récit/))
+    await user.type(screen.getByLabelText(/^Titre/), '!')
+    await user.click(step(/Preuves/))
+    await waitFor(() => expect(actions.saveDraft).toHaveBeenCalledWith(12, 3, expect.objectContaining({ organisation: 'Société Hors Catalogue', organisation_id: '' })))
+  })
+
   it('selects a catalogue organisation found by name or alias', async () => {
     actions.findOrganisations.mockResolvedValue([organisation])
     const { user } = setup()

@@ -165,7 +165,7 @@ export function DeclarationWizard(props: WizardProps) {
         <p className={kicker}>ÉTAPE {index + 1} SUR {steps.length}</p>
         <h2 id="etape-titre" ref={heading} tabIndex={-1} className={cn('mt-1 mb-5 text-[1.75rem] font-extrabold', focusableHeading)}>{stepHeading}</h2>
 
-        {step === 'organisme' && <OrganisationStep organisation={organisation} error={errors.organisation_id} notify={notify} onSelect={o => { setOrganisation(o); update({ organisation_id: o.id, organisation: o.name }) }}/>}
+        {step === 'organisme' && <OrganisationStep organisation={organisation} unlistedName={draft.organisation} error={errors.organisation_id} notify={notify} onSelect={o => { setOrganisation(o); update({ organisation_id: o.id, organisation: o.name }) }}/>}
         {step === 'incident' && <IncidentStep draft={draft} update={update} errors={errors} categories={props.categories} consequences={props.consequences}/>}
         {step === 'recit' && <NarrativeStep draft={draft} update={update} errors={errors}/>}
         {step === 'preuves' && <EvidenceStep caseId={caseId} evidence={evidence} setEvidence={setEvidence} notify={notify}/>}

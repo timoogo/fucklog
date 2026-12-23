@@ -20,7 +20,7 @@ const statusLabels = { validated: 'Organisme vérifié', provisional: 'Organisme
  * Étape 1 : choisir l'organisme dans le catalogue (nom, alias, identifiant X) ou, s'il est inconnu,
  * en proposer un provisoire, éventuellement à l'aide d'une recherche sur X. X n'est jamais requis pour continuer.
  */
-export function OrganisationStep({ organisation, onSelect, error, notify }: { organisation: OrganisationOption | null; onSelect: (o: OrganisationOption) => void; error?: string; notify: (message: string) => void }) {
+export function OrganisationStep({ organisation, unlistedName, onSelect, error, notify }: { organisation: OrganisationOption | null; /** Name already on the dossier but missing from the catalogue. */ unlistedName: string; onSelect: (o: OrganisationOption) => void; error?: string; notify: (message: string) => void }) {
   const [changing, setChanging] = useState(organisation === null)
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<OrganisationOption[] | null>(null)
@@ -90,6 +90,7 @@ export function OrganisationStep({ organisation, onSelect, error, notify }: { or
       {!changing && <button type="button" className={buttonSecondary} onClick={() => { focusTarget.current = 'search'; setChanging(true) }}>Changer d’organisme</button>}
     </div>}
 
+    {!organisation && unlistedName && <p className={hint}>Nom actuel, hors catalogue : « {unlistedName} ». Il est conservé tant que vous ne choisissez pas un organisme.</p>}
     {changing && <div>
       <div className={field}>
         <label htmlFor={searchId} className={fieldLabel}>{organisation ? 'Rechercher un autre organisme' : 'Rechercher l’organisme concerné'} <span className={requirement}>(obligatoire)</span></label>

@@ -7,6 +7,7 @@ import {
   moderateCase, removeEvent, removeEvidence, searchOwnCases, setEvidenceVisibility, submitCase, updateCase, type Actor,
 } from '@/lib/server/cases'
 import { proposeOrganisation } from '@/lib/server/organisations'
+import { emptyDraft, savablePayload } from '@/lib/declaration'
 
 function newUser(email: string, role: 'user' | 'admin' = 'user'): Actor {
   const { lastInsertRowid } = db.prepare('INSERT INTO users (email,password,role) VALUES (?,?,?)').run(email, passwordHash('password-test-local'), role)
@@ -110,6 +111,21 @@ describe('declaration in steps', () => {
     updateCase(alice, created.id, { title: 'Onglet A' }, { expectedRevision: 0 })
     expect(code(() => updateCase(alice, created.id, { title: 'Onglet B' }, { expectedRevision: 0 }))).toBe('CONFLICT')
     expect(getCase(alice, created.id).title).toBe('Onglet A')
+  })
+
+  it('keeps an organisation missing from the catalogue when the web declaration saves another field', () => {
+    const created = createCase(alice, { ...complete, organisation: 'Société Hors Catalogue' })
+    expect(created).toMatchObject({ organisation: 'Société Hors Catalogue', organisation_id: null })
+    // What the browser sends: every field of the draft, and an empty catalogue entry.
+    const { payload } = savablePayload({ ...emptyDraft, title: 'Titre corrigé', organisation: created.organisation, organisation_id: null })
+    expect(updateCase(alice, created.id, payload)).toMatchObject({ title: 'Titre corrigé', organisation: 'Société Hors Catalogue', organisation_id: null })
+    expect(updateCase(alice, created.id, { organisation_id: '' }).organisation).toBe('Société Hors Catalogue')
+    expect(updateCase(alice, created.id, { ...payload, organisation_id: String(organisation.id) })).toMatchObject({ organisation: 'Organisme de la déclaration', organisation_id: organisation.id })
+  })
+
+  it('still unlinks a catalogue organisation when asked to', () => {
+    const created = createCase(alice, declaration)
+    expect(updateCase(alice, created.id, { organisation_id: '' })).toMatchObject({ organisation: '', organisation_id: null })
   })
 
   it('keeps only consequences offered by the administration, plus those the dossier already had', () => {
