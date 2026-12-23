@@ -5,10 +5,9 @@ import db, { passwordHash } from '@/lib/server/db'
 import { createSession, endSession, requireUser, verifyPassword, type User } from '@/lib/server/auth'
 import { missingForSubmission } from '@/lib/dossiers'
 import { getOrganisation, mergeOrganisations, rejectOrganisation, saveOrganisation, type OrganisationInput, type OrganisationStatus } from '@/lib/server/organisations'
-import { addEvent as addCaseEvent, CaseServiceError, createCase, getCase, moderateCase, removeEvent, submitCase, updateCase, type Actor } from '@/lib/server/cases'
+import { addEvent as addCaseEvent, CaseServiceError, createCase, getCase, moderateCase, removeEvent, submitCase, updateCase, type Actor, type CaseFields } from '@/lib/server/cases'
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim()
-const fields = (f: FormData, keys: string[]) => Object.fromEntries(keys.map(k => [k, str(f, k)]))
 function fail(path: string, message: string): never { redirect(`${path}?erreur=${encodeURIComponent(message)}`) }
 function positiveId(value: string) { const id = Number(value); if (!Number.isSafeInteger(id) || id < 1) throw new Error('Identifiant invalide'); return id }
 function refresh() { revalidatePath('/', 'layout') }
@@ -59,7 +58,14 @@ async function onCase(f: FormData, run: (actor: Actor, caseId: number) => void, 
   refresh()
   redirect(`/mes-dossiers/${caseId}${success}`)
 }
-const caseFields = (f: FormData) => fields(f, ['title', 'description', 'organisation', 'category', 'incident_date', 'city', 'latitude', 'longitude'])
+/** Fields of the moderation correction form. The contributor's own editing goes through `saveDraft`. */
+const correctionFields = ['title', 'description', 'organisation', 'city'] as const
+/** Only the fields actually sent: an absent one keeps its stored value, one sent empty is erased. Browsers send line breaks as CRLF; cases store LF. */
+function readCorrection(f: FormData): CaseFields {
+  const sent: CaseFields = {}
+  for (const key of correctionFields) if (f.has(key)) sent[key] = str(f, key).replace(/\r\n/g, '\n')
+  return sent
+}
 
 export async function newDossier() {
   const user = await requireUser()
@@ -67,7 +73,7 @@ export async function newDossier() {
   redirect(`/mes-dossiers/${created.id}`)
 }
 
-export async function saveDossier(f: FormData) { await onCase(f, (actor, id) => updateCase(actor, id, caseFields(f)), '?enregistre=1') }
+export async function saveDossier(f: FormData) { await onCase(f, (actor, id) => updateCase(actor, id, readCorrection(f)), '?enregistre=1') }
 export async function submitDossier(f: FormData) { await onCase(f, (actor, id) => submitCase(actor, id), '?soumis=1') }
 
 export async function addEvent(f: FormData) { await onCase(f, (actor, id) => addCaseEvent(actor, id, { date: str(f, 'date'), kind: str(f, 'kind'), description: str(f, 'description') })) }

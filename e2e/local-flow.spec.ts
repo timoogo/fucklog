@@ -137,6 +137,17 @@ test('parcours complet : inscription, dossier, preuves, soumission, modération,
   // 9. Message X préparé
   await expect(page.getByRole('textbox', { name: 'Message pour X' })).toHaveValue(`Dossier de test sur FuckLog — Organisme de test : ${title}`)
   await expect(page.getByRole('button', { name: 'Partager sur X' })).toBeEnabled()
+
+  // 10. Correction du titre par la modération : tout ce que le formulaire ne contient pas est conservé
+  await page.goto(caseUrl)
+  const incident = page.getByRole('region', { name: 'Incident' })
+  await expect(incident).toContainText('2 janvier 2026')
+  const before = await incident.innerText()
+  await page.getByRole('region', { name: 'CORRECTION PAR LA MODÉRATION' }).getByLabel('Titre').fill(`${title} corrigé`)
+  await page.getByRole('button', { name: 'ENREGISTRER' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Dossier enregistré.' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(`${title} corrigé`)
+  expect(await incident.innerText()).toBe(before)
 })
 
 test('les espaces privés sont protégés', async ({ page }) => {

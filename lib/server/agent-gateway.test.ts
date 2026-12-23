@@ -134,6 +134,19 @@ describe('REST API', () => {
     expect(db.prepare("SELECT COUNT(*) AS n FROM dossiers WHERE status='published' AND owner_id=?").get(alice)).toEqual({ n: 0 })
   })
 
+  it.each([
+    ['REST', async (id: number, fields: Record<string, unknown>) => (await rest('PATCH', `/cases/${id}`, { body: fields })).body],
+    ['MCP', async (id: number, fields: Record<string, unknown>) => (await callTool('update_case', { caseId: id, ...fields })).body.result.structuredContent],
+  ])('tells an absent field from an erased one, zero coordinates included (%s)', async (_channel, update) => {
+    const created = (await rest('POST', '/cases', { body: { ...example, location: { city: 'Clichy', latitude: 0, longitude: 0 } } })).body.data.case
+    const stable = (resource: Record<string, unknown>) => ({ ...resource, updatedAt: null })
+    const renamed = (await update(created.id, { title: 'Titre corrigé' })).data.case
+    expect(stable(renamed)).toEqual({ ...stable(created), title: 'Titre corrigé' })
+    expect(renamed.location).toMatchObject({ city: 'Clichy', latitude: 0, longitude: 0 })
+    const erased = (await update(created.id, { description: '', incidentDate: null })).data.case
+    expect(stable(erased)).toEqual({ ...stable(renamed), description: '', incidentDate: null, missingFields: ['description', 'incidentDate'] })
+  })
+
   it('adds, lists and removes evidence and events without ever returning file contents', async () => {
     const id = (await rest('POST', '/cases', { body: { title: 'Avec preuves' } })).body.data?.case.id
     const added = await rest('POST', `/cases/${id}/evidence`, { body: { fileName: 'constat.txt', mimeType: 'text/plain', contentBase64: Buffer.from('pièce fictive').toString('base64') } })
