@@ -2,12 +2,13 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { requireUser } from '@/lib/server/auth'
 import { CaseServiceError, getCase, listEvents, listEvidence, type CaseRecord } from '@/lib/server/cases'
-import { referenceLists } from '@/lib/server/data'
+import { publicationPreview, referenceLists } from '@/lib/server/data'
 import { getOrganisation, listOrganizations } from '@/lib/server/organisations'
 import { addEvent, deleteEvent, moderate, saveDossier } from '@/app/actions'
 import { AccountNav } from '@/components/account-nav'
 import { CaseSummary } from '@/components/declaration/case-summary'
 import { DeclarationWizard } from '@/components/declaration/declaration-wizard'
+import { PublicationPreview } from '@/components/publication-preview'
 import { emptyDraft, parseStep, type DeclarationDraft } from '@/lib/declaration'
 import { adminCanEdit, eventKindLabels, missingForSubmission, ownerCanEdit, slugify, statusLabels } from '@/lib/dossiers'
 import { alertNotice, button, focusRing, form, formControl, formLabel, heading, hint, inlineForm, link, listItem, notice, page, pageTitle, pageTitleDot } from '@/components/ui/account-styles'
@@ -33,6 +34,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const draft = toDraft(d)
   const missing = missingForSubmission(d)
   const canModerate = isAdmin && (d.status === 'submitted' || d.status === 'published')
+  const preview = canModerate ? publicationPreview(id) : null
 
   const timeline = <section id="suite-du-dossier" aria-labelledby="chronologie" tabIndex={-1} className={focusRing}>
     <h2 className={heading} id="chronologie">CHRONOLOGIE, DÉMARCHES ET RÉPONSES</h2>
@@ -59,6 +61,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <p className={hint}>Relisez le récit, les justificatifs et la chronologie. La publication expose le titre, la description, l’organisme, la catégorie, les conséquences, les mots-clés, la date de l’incident, la ville ou le service en ligne, une position arrondie, les justificatifs marqués publiables et les dates des démarches et réponses. L’heure, l’adresse, les précisions et les justificatifs privés ne sont jamais publiés. Supprimez toute information personnelle avant d’approuver.</p>
         <form action={moderate} className={form}><input type="hidden" name="id" value={d.id}/><label className={formLabel}>Motif du refus (transmis au contributeur, requis pour refuser)<textarea className={formControl} name="note" rows={3} maxLength={2000}/></label>
           <div>{d.status === 'submitted' && <button className={button} name="decision" value="approve" disabled={missing.length > 0}>APPROUVER ET PUBLIER</button>} <button className={button} name="decision" value="reject">{d.status === 'published' ? 'RETIRER LA PUBLICATION' : 'REFUSER'}</button></div></form></section>}
+      {preview && <PublicationPreview dossier={preview} published={d.status === 'published'}/>}
       <h2 className={heading}>LE DOSSIER</h2>
       <CaseSummary data={{ draft, organisation, evidence }}/>
       {isAdmin && adminCanEdit(d.status) && <section aria-labelledby="correction"><h2 className={heading} id="correction">CORRECTION PAR LA MODÉRATION</h2>

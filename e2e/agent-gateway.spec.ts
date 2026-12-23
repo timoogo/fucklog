@@ -91,7 +91,22 @@ test('agent gateway: key, REST, MCP, personal space, revocation and global switc
   await expect(own.getByRole('link', { name: 'constat.txt' })).toBeVisible()
   await own.goto('/dossiers')
   await expect(own.getByText(restTitle)).toHaveCount(0)
+
+  // The contributor corrects the REST case on the site: the organisation the agent wrote, missing from the catalogue, stays
+  await own.goto(`/mes-dossiers/${restCase.id}`)
+  await expect(own.getByText('Réseau de transport fictif')).toBeVisible()
+  await own.getByRole('navigation', { name: 'Étapes de la déclaration' }).getByRole('button', { name: /Récit/ }).click()
+  await own.getByLabel(/^Description des faits/).fill('Panne fictive, précisée sur le site.')
+  await expect(own.getByText(/Brouillon enregistré à/)).toBeVisible()
   await contributor.close()
+  const submitted = await request.post(`/api/v1/cases/${restCase.id}/submit`, { headers: auth })
+  expect((await submitted.json()).data.case).toMatchObject({ status: 'submitted', organization: 'Réseau de transport fictif', description: 'Panne fictive, précisée sur le site.' })
+
+  // Moderation sees what would be published, including the rounded position
+  await page.goto(`/mes-dossiers/${restCase.id}`)
+  const preview = page.getByRole('region', { name: 'CE QUI SERA PUBLIÉ' })
+  for (const text of ['Réseau de transport fictif', 'Clichy', '48,9 ; 2,3', 'reste privé']) await expect(preview).toContainText(text)
+  await expect(page.getByRole('region', { name: 'Organisme' })).toContainText('Réseau de transport fictif (hors catalogue)')
 
   // 10. Revocation is effective immediately, on both channels
   await page.goto('/admin/debug#cles')

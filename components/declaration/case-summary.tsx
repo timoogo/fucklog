@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { evidenceTypes, locationTypeLabels, type LocationType, type StepId } from '@/lib/dossiers'
+import { effectiveLocationType, evidenceTypes, locationTypeLabels, type StepId } from '@/lib/dossiers'
 import type { DeclarationDraft } from '@/lib/declaration'
 import type { EvidenceRecord } from '@/lib/server/cases'
 import type { OrganisationOption } from '@/app/declaration-actions'
@@ -24,10 +24,10 @@ export function CaseSummary({ data, renderEdit, headingLevel = 3 }: { data: Summ
   const H = headingLevel === 2 ? 'h2' : 'h3'
   const section = (step: StepId, title: string, body: ReactNode) => <section className="border-2 border-foreground p-4" aria-labelledby={`resume-${step}`}>
     <div className="mb-[.6rem] flex items-baseline justify-between gap-4 border-b border-muted pb-[.4rem]"><H id={`resume-${step}`} className="m-0 text-[1.15rem] font-extrabold">{title}</H>{renderEdit?.(step, title)}</div>{body}</section>
-  const type = d.location_type as LocationType | ''
+  const type = effectiveLocationType(d)
   const originals = new Map(evidence.map(e => [e.id, e.name]))
   return <div className="grid gap-4 [&_dd]:m-0 [&_dd]:wrap-anywhere small:[&_dd]:mb-2 [&_dl]:m-0 [&_dl]:grid [&_dl]:grid-cols-[minmax(8rem,14rem)_minmax(0,1fr)] [&_dl]:gap-x-4 [&_dl]:gap-y-[.45rem] small:[&_dl]:grid-cols-1 small:[&_dl]:gap-[.1rem] [&_dt]:font-extrabold">
-    {section('organisme', 'Organisme', <dl><dt>Organisme</dt><dd>{organisation ? <>{organisation.name}{organisationStatus[organisation.status]}{organisation.x_handle && <> · @{organisation.x_handle}</>}</> : empty}</dd></dl>)}
+    {section('organisme', 'Organisme', <dl><dt>Organisme</dt><dd>{organisation ? <>{organisation.name}{organisationStatus[organisation.status]}{organisation.x_handle && <> · @{organisation.x_handle}</>}</> : d.organisation.trim() ? <>{d.organisation} (hors catalogue)</> : empty}</dd></dl>)}
     {section('incident', 'Incident', <dl>
       <dt>Catégorie</dt><dd>{text(d.category)}</dd>
       <dt>Conséquences</dt><dd>{d.consequences.length ? d.consequences.join(', ') : empty}</dd>

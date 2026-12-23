@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
 async function login(page: Page, email: string, password: string) {
@@ -105,6 +106,10 @@ test('parcours complet : inscription, dossier, preuves, soumission, modération,
   const evidence = await page.request.get(new URL(href, page.url()).toString())
   expect(evidence.status()).toBe(200)
   expect(await evidence.text()).toBe('pièce privée')
+  const preview = page.getByRole('region', { name: 'CE QUI SERA PUBLIÉ' })
+  for (const text of [title, 'Organisme de test', 'Paris', '48,9 ; 2,4', 'Démarche ou réclamation']) await expect(preview).toContainText(text)
+  for (const secret of [privateNote, 'preuve.txt', email, '48.8566']) await expect(preview).not.toContainText(secret)
+  expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([])
   await page.getByRole('button', { name: 'APPROUVER ET PUBLIER' }).click()
   await expect(page).toHaveURL(/\/admin\?decision=1/)
   await expect(page.getByRole('link', { name: `Examiner : ${title}` })).toHaveCount(0)
