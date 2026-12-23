@@ -21,7 +21,7 @@ describe('publication preview', () => {
     expect(shown('Organisme')).toHaveTextContent('Société Hors Catalogue')
     expect(shown('Lieu')).toHaveTextContent('Clichy')
     expect(shown('Position sur la carte')).toHaveTextContent('48,9 ; 2,3')
-    expect(shown('Position sur la carte')).toHaveTextContent('arrondie à 0,1 degré, soit environ 11 km')
+    expect(shown('Position sur la carte')).toHaveTextContent('arrondie à 0,1 degré, soit environ 10 km')
     expect(shown('Mots-clés')).toHaveTextContent('ascenseur')
     expect(shown('Conséquences')).toHaveTextContent('Perte de temps')
     expect(shown('Récit')).toHaveTextContent('Second paragraphe.')

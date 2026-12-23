@@ -19,7 +19,7 @@ export function PublicationPreview({ dossier: d, published }: { dossier: Dossier
       <dt>Mots-clés</dt><dd>{d.keywords.join(', ') || none}</dd>
       <dt>Date de l’incident</dt><dd>{d.incidentDate ? formatDate(d.incidentDate) : 'Aucune'}</dd>
       <dt>Lieu</dt><dd>{d.location}</dd>
-      <dt>Position sur la carte</dt><dd>{latitude === null || longitude === null ? 'Aucune : le dossier n’apparaît pas sur la carte.' : <>{degrees.format(latitude)} ; {degrees.format(longitude)} (latitude ; longitude), arrondie à 0,1 degré, soit environ 11 km</>}</dd>
+      <dt>Position sur la carte</dt><dd>{latitude === null || longitude === null ? 'Aucune : le dossier n’apparaît pas sur la carte.' : <>{degrees.format(latitude)} ; {degrees.format(longitude)} (latitude ; longitude), arrondie à 0,1 degré, soit environ 10 km</>}</dd>
       <dt>Démarches et réponses</dt><dd>{d.statusHistory.length === 0 ? 'Aucune' : <ul>{d.statusHistory.map((s, i) => <li key={i}>{s.date ? formatDate(s.date) : 'Date inconnue'} · {s.status}</li>)}</ul>}</dd>
       <dt>Statut affiché</dt><dd>{d.status}</dd>
       <dt>Justificatifs</dt><dd>{d.publicEvidence.length === 0 ? <p>Aucun n’est public.</p> : <ul>{d.publicEvidence.map(e => <li key={e.id}>{e.name}{e.kind === 'link' && ` (${e.url})`}</li>)}</ul>}
