@@ -111,7 +111,7 @@ export function DeclarationWizard(props: WizardProps) {
     window.history.replaceState(window.history.state, '', url)
     if (next === 'validation') setShowMissing(true)
   }
-  const index = steps.findIndex(s => s.id === step)
+  const index = steps.findIndex(s => s.id === step), previous = steps[index - 1], next = steps[index + 1]
 
   async function finalize() {
     setFinalizeError('')
@@ -210,8 +210,8 @@ export function DeclarationWizard(props: WizardProps) {
         </div>}
 
         <div className="mt-8 flex flex-wrap justify-between gap-3 border-t-2 border-foreground pt-4">
-          {index > 0 && <button type="button" className={cn(buttonSecondary, pagerButton)} onClick={() => go(steps[index - 1]!.id)}><ArrowLeft size={16} aria-hidden="true"/> {steps[index - 1]!.label}</button>}
-          {index < steps.length - 1 && <button type="button" className={cn(button, pagerButton)} onClick={() => go(steps[index + 1]!.id)}>{steps[index + 1]!.label} <ArrowRight size={16} aria-hidden="true"/></button>}
+          {previous && <button type="button" className={cn(buttonSecondary, pagerButton)} onClick={() => go(previous.id)}><ArrowLeft size={16} aria-hidden="true"/> {previous.label}</button>}
+          {next && <button type="button" className={cn(button, pagerButton)} onClick={() => go(next.id)}>{next.label} <ArrowRight size={16} aria-hidden="true"/></button>}
         </div>
       </section>
     </div>
