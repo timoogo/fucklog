@@ -7,7 +7,7 @@ L'accessibilité est une exigence fondamentale du produit, pas une fonctionnalit
 ## Après chaque nouveau clone
 
 ```sh
-git config core.hooksPath .githooks   # active le hook pre-push versionné
+git config core.hooksPath .githooks   # active les hooks versionnés (pre-push, commit-msg)
 pnpm install --frozen-lockfile
 ```
 
@@ -78,6 +78,7 @@ Contrôles :
 - Commits atomiques au format Conventional Commits (`type(scope): résumé` en anglais, à l'impératif). Le pied de commit référence le ticket : `Refs: TIM-160`.
 - Chaque commit laisse le projet dans un état où lint, typecheck et tests passent.
 - **Aucun push, aucune création de PR, aucun merge, aucun déploiement sans validation explicite du propriétaire.** Aucune fusion automatique (y compris pour Dependabot).
+- Aucune signature automatique d'un assistant IA (`Co-Authored-By: Claude …`, `Generated with Claude Code`, lien de session) dans les commits, les messages de squash et les PR. `.claude/settings.json` les désactive et le hook `.githooks/commit-msg` les refuse en local. Les co-auteurs humains et les mentions techniques d'un outil restent permis.
 - Ne jamais réécrire un historique déjà poussé.
 - Les PR sont fusionnées en **squash** (seul mode autorisé sur le dépôt) ; la branche est supprimée automatiquement après fusion.
 

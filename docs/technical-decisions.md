@@ -153,6 +153,18 @@ Aucun sélecteur CSS ne cible ces attributs : le rendu visuel est identique.
 - force push et suppression bloqués ;
 - aucun contournement autorisé.
 
+## FL-14 — Aucune signature automatique d'assistant IA
+
+**Contexte.** Claude Code ajoute par défaut un trailer `Co-Authored-By` aux commits et une ligne « Generated with » aux PR. 40 des 43 commits de `feat/TIM-173-declaration-stepper` portaient ce trailer.
+
+**Décisions.**
+
+- `.claude/settings.json` (versionné, limité à ce dépôt) vide `attribution.commit` et `attribution.pr`, et désactive `attribution.sessionUrl`. La forme objet est préférée à `attribution: false`, que les versions antérieures à 2.1.281 rejettent avec tout le fichier.
+- Hook `.githooks/commit-msg` : refuse une ligne entière de signature, reconnue à l'adresse de l'assistant (Claude, Copilot, Cursor, Codex, Aider, Devin, Gemini), à la formule « Generated with Claude Code » ou au trailer `Claude-Session`. Un co-auteur humain, même prénommé Claude, et la mention d'un outil dans une phrase sont acceptés. Comportement testé dans `test/commit-msg-hook.test.ts`.
+- **Exception unique à l'interdiction de réécrire un historique poussé**, validée par le propriétaire le 23 décembre 2026, avant toute PR : les trailers ont été retirés des messages de cette branche. Code, auteurs et dates sont identiques sur les 43 commits.
+
+**Limites.** Comme `pre-push`, le hook est local, inactif sans `core.hooksPath` et contournable. Il ne voit ni les descriptions de PR ni le message de squash composé par GitHub, qui reprend par défaut les messages des commits : les relire avant de fusionner. Une signature d'un format inconnu n'est pas détectée. Le commit `0fa5a22` de `main` conserve ses trailers.
+
 ## MVP fonctionnel local — persistance, comptes, modération
 
 **Contexte.** Le MVP doit être utilisable en local (compte, dossier, preuves, modération, publication) sans bloquer sur les arbitrages d'hébergement et de protection des données, non tranchés. Uniquement des données de test.
