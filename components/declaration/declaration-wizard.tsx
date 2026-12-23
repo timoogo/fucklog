@@ -218,6 +218,6 @@ export function DeclarationWizard(props: WizardProps) {
     <Toaster toasts={toasts} onDismiss={dismiss}/>
   </div>
   {props.children}
-  {status !== 'draft' && <SubmissionSection missing={missingForSubmission(draft)} pending={submitting} error={submitError} onSubmit={submit}/>}
+  {status !== 'draft' && <SubmissionSection missing={missingForSubmission(draft, organisation?.status === 'rejected')} pending={submitting} error={submitError} onSubmit={submit}/>}
   </>
 }

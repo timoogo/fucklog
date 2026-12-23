@@ -9,6 +9,7 @@ import { apiPermissions, type ApiPermission } from '@/lib/agent-api'
 import { buildOpenApiDocument } from '@/lib/openapi'
 import { emptyDraft, savablePayload } from '@/lib/declaration'
 import { getCase, updateCase } from '@/lib/server/cases'
+import { proposeOrganisation, rejectOrganisation } from '@/lib/server/organisations'
 
 const origin = 'http://localhost:3000'
 function newUser(email: string, role: 'user' | 'admin' = 'user') {
@@ -344,5 +345,17 @@ describe('one case shared between an agent and the web declaration', () => {
     const expected = { title: 'Titre corrigé sur le site', organization: body.organization, missingFields: [] }
     expect((await rest('GET', `/cases/${id}`)).body.data.case).toMatchObject(expected)
     expect((await callTool('get_case', { caseId: id })).body.result.structuredContent.data.case).toMatchObject(expected)
+  })
+
+  it('reports a rejected organisation as missing, and refuses the submission, on both channels', async () => {
+    const { id: organisationId } = proposeOrganisation(owner, { name: 'Organisme rejeté par la suite' }).organisation
+    const body = { title: 'Titre', description: 'Récit.', organization: 'Organisme rejeté par la suite', category: 'Transport', incidentDate: '2026-12-11' }
+    const id: number = (await rest('POST', '/cases', { body })).body.data.case.id
+    rejectOrganisation({ userId: admin, isAdmin: true }, organisationId)
+    const details = [{ field: 'organization', message: 'was rejected by the administration: choose another one' }]
+    expect((await rest('GET', `/cases/${id}`)).body.data.case.missingFields).toEqual(['organization'])
+    expect((await rest('POST', `/cases/${id}/submit`)).body.error).toMatchObject({ code: 'INCOMPLETE_CASE', details })
+    expect((await callTool('get_case', { caseId: id })).body.result.structuredContent.data.case.missingFields).toEqual(['organization'])
+    expect((await callTool('submit_case', { caseId: id })).body.result.structuredContent.error).toMatchObject({ code: 'INCOMPLETE_CASE', details })
   })
 })

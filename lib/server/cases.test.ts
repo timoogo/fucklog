@@ -6,7 +6,7 @@ import {
   addEvent, addEvidence, addLink, CaseServiceError, createCase, finalizeCase, getCase, getEvidenceFile, listCategories, listEvents, listEvidence, listOrganizations,
   moderateCase, removeEvent, removeEvidence, searchOwnCases, setEvidenceVisibility, submitCase, updateCase, type Actor,
 } from '@/lib/server/cases'
-import { proposeOrganisation } from '@/lib/server/organisations'
+import { proposeOrganisation, rejectOrganisation } from '@/lib/server/organisations'
 import { emptyDraft, savablePayload } from '@/lib/declaration'
 
 function newUser(email: string, role: 'user' | 'admin' = 'user'): Actor {
@@ -207,5 +207,40 @@ describe('evidence privacy', () => {
     addEvidence(alice, created.id, { name: 'v.png', declaredType: 'image/png', content: png, originalId: original.id })
     removeEvidence(alice, created.id, original.id)
     expect(listEvidence(alice, created.id)).toEqual([])
+  })
+})
+
+describe('organisation rejected by the administration', () => {
+  /** A complete declaration whose organisation is rejected once `reached` that status. */
+  function withRejected(name: string, reached: 'draft' | 'submitted') {
+    const { id } = proposeOrganisation(alice, { name }).organisation
+    const created = createCase(alice, { ...complete, location_type: 'physical', organisation: undefined, organisation_id: String(id) })
+    if (reached === 'submitted') submitCase(alice, created.id)
+    rejectOrganisation(admin, id)
+    return created.id
+  }
+  const refusal = (run: () => unknown) => { try { run() } catch (error) { if (error instanceof CaseServiceError) return { code: error.code, fields: error.details.map(d => d.field) }; throw error } return null }
+
+  it('blocks finalization, submission and publication alike', () => {
+    const draft = withRejected('Rejeté avant soumission', 'draft')
+    expect(refusal(() => finalizeCase(alice, draft))).toEqual({ code: 'INCOMPLETE_CASE', fields: ['organisation_id'] })
+    expect(refusal(() => submitCase(alice, draft))).toEqual({ code: 'INCOMPLETE_CASE', fields: ['organisation'] })
+    const submitted = withRejected('Rejeté pendant l’examen', 'submitted')
+    expect(refusal(() => moderateCase(admin, submitted, 'approve', ''))).toEqual({ code: 'INCOMPLETE_CASE', fields: ['organisation'] })
+    expect(getCase(admin, submitted)).toMatchObject({ status: 'submitted', published_at: null })
+  })
+
+  it('cannot be brought back by writing its name', () => {
+    const id = withRejected('Nom Rejeté', 'draft')
+    updateCase(alice, id, { organisation: 'Autre nom' })
+    expect(updateCase(alice, id, { organisation: 'nom rejeté' })).toMatchObject({ organisation: 'nom rejeté', organisation_id: null })
+    expect(refusal(() => submitCase(alice, id))).toEqual({ code: 'INCOMPLETE_CASE', fields: ['organisation'] })
+  })
+
+  it('lets moderation refuse the case, or publish it once the organisation is corrected', () => {
+    expect(moderateCase(admin, withRejected('Rejeté puis refusé', 'submitted'), 'reject', 'Organisme à corriger.').status).toBe('rejected')
+    const id = withRejected('Rejeté puis corrigé', 'submitted')
+    updateCase(admin, id, { organisation: 'Transports fictifs' })
+    expect(moderateCase(admin, id, 'approve', '').status).toBe('published')
   })
 })

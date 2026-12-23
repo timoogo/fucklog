@@ -72,7 +72,7 @@ describe('mapping', () => {
   })
 
   it('builds a case resource with missing fields and the personal-space URL', () => {
-    const resource = toCaseResource({ id: 12, title: 'Titre', description: '', organisation: 'Org', category: '', incident_date: '', city: '', latitude: null, longitude: null, status: 'draft', moderation_note: '', published_at: null, created_at: '2026-12-14 10:00:00' }, 'http://localhost:3000')
+    const resource = toCaseResource({ id: 12, title: 'Titre', description: '', organisation: 'Org', category: '', incident_date: '', city: '', latitude: null, longitude: null, status: 'draft', moderation_note: '', published_at: null, created_at: '2026-12-14 10:00:00' }, 'http://localhost:3000', ['description', 'category', 'incident_date'])
     expect(resource).toMatchObject({ id: 12, status: 'draft', incidentDate: null, location: { city: null }, missingFields: ['description', 'category', 'incidentDate'], url: 'http://localhost:3000/mes-dossiers/12', publicUrl: null, moderationNote: null })
     expect(Object.keys(resource)).not.toContain('owner_id')
   })

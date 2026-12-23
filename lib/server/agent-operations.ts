@@ -4,8 +4,8 @@ import {
   type ApiError, type CaseInput, type EventInput, type Operation, type ValidationIssue,
 } from '@/lib/agent-api'
 import {
-  addEvent, addEvidence, CaseServiceError, createCase, getCase, listCategories, listEvents, listEvidence, listOrganizations, removeEvent, removeEvidence,
-  searchOwnCases, submitCase, updateCase, type Actor, type CaseErrorDetail,
+  addEvent, addEvidence, CaseServiceError, createCase, getCase, listCategories, listEvents, listEvidence, listOrganizations, missingForCase, removeEvent, removeEvidence,
+  searchOwnCases, submitCase, updateCase, type Actor, type CaseErrorDetail, type CaseRecord,
 } from './cases'
 import { claimIdempotencyKey, completeIdempotencyKey, getSettings, requestHash, validIdempotencyKey, type AuthenticatedKey } from './agent-gateway'
 
@@ -28,6 +28,7 @@ const fieldMessages: Record<string, string> = {
 }
 const toIssue = (detail: CaseErrorDetail): ValidationIssue => {
   const field = detail.field?.replace(/^.*\./, '') ?? ''
+  if (detail.message === 'rejected') return { field: toApiField(detail.field), message: 'was rejected by the administration: choose another one' }
   return { field: toApiField(detail.field), message: detail.message === 'required' ? 'is required' : fieldMessages[field] ?? 'is invalid or too long' }
 }
 function serviceFailure(error: CaseServiceError): OperationResult {
@@ -40,7 +41,7 @@ const num = (input: Input, key: string) => input[key] as number
 const casePayload = (input: Input): CaseInput => Object.fromEntries(Object.entries(input).filter(([key]) => key !== 'caseId' && key !== 'events')) as CaseInput
 
 function run(op: Operation, input: Input, actor: Actor, origin: string): OperationResult {
-  const resource = (row: Parameters<typeof toCaseResource>[0]) => toCaseResource(row, origin)
+  const resource = (row: CaseRecord) => toCaseResource(row, origin, missingForCase(row))
   switch (op.name) {
     case 'list_organizations': return success({ organizations: listOrganizations(input.query as string | undefined) })
     case 'list_categories': return success({ categories: listCategories(input.query as string | undefined) })

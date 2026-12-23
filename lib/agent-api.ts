@@ -202,15 +202,14 @@ export type CaseRow = { id: number; title: string; description: string; organisa
 export type EventRow = { id: number; date: string; kind: string; description: string }
 export type EvidenceRow = { id: number; name: string; mime: string; size: number; kind?: string; url?: string; visibility?: string }
 
-const requiredApiFields = [['title', 'title'], ['description', 'description'], ['organisation', 'organization'], ['category', 'category'], ['incident_date', 'incidentDate']] as const
 const slug = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
-/** Case resource returned to agents. `url` opens the case in the owner's personal space. */
-export function toCaseResource(row: CaseRow, origin: string) {
+/** Case resource returned to agents. `missing` holds the service names of the fields the case still lacks; `url` opens the case in the owner's personal space. */
+export function toCaseResource(row: CaseRow, origin: string, missing: readonly string[]) {
   return {
     id: row.id, status: row.status, title: row.title, description: row.description, organization: row.organisation, category: row.category,
     incidentDate: row.incident_date || null, location: { city: row.city || null, latitude: row.latitude, longitude: row.longitude },
-    missingFields: requiredApiFields.filter(([key]) => !row[key].trim()).map(([, name]) => name),
+    missingFields: missing.map(toApiField),
     moderationNote: row.moderation_note || null, createdAt: row.created_at, publishedAt: row.published_at,
     url: `${origin}/mes-dossiers/${row.id}`, publicUrl: row.status === 'published' ? `${origin}/dossiers/${row.id}-${slug(row.title)}` : null,
   }

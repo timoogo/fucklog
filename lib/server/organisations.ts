@@ -57,6 +57,13 @@ export function findOrganisationByName(name: string): OrganisationRecord | null 
   return key ? all().find(o => selectable(o) && [o.name, ...o.aliases].some(n => fold(n) === key)) ?? null : null
 }
 
+/** Whether a case names an organisation the administration rejected: its linked entry or, without one, a written name that only matches rejected entries. */
+export function hasRejectedOrganisation(row: { organisation_id: number | null; organisation: string }): boolean {
+  if (row.organisation_id !== null) return getOrganisation(row.organisation_id)?.status === 'rejected'
+  const key = fold(row.organisation)
+  return key !== '' && !findOrganisationByName(row.organisation) && all().some(o => [o.name, ...o.aliases].some(n => fold(n) === key))
+}
+
 /** Organisation names offered to agents (validated and provisional). */
 export function listOrganizations(query?: string): string[] {
   const needle = query ? fold(query) : ''

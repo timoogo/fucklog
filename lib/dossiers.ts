@@ -74,14 +74,12 @@ export function parseDossierInput(raw: DossierRawInput): Result<DossierInput> {
 
 const required = [['title', 'le titre'], ['description', 'la description'], ['organisation', 'l’organisme'], ['category', 'la catégorie'], ['incident_date', 'la date']] as const
 export type RequiredField = (typeof required)[number][0]
+/** Champs requis manquants pour soumettre ou publier. Un organisme rejeté par l'administration compte comme manquant. */
+const missingRequired = (d: Record<RequiredField, string>, organisationRejected: boolean) => required.filter(([key]) => !d[key].trim() || (key === 'organisation' && organisationRejected))
 /** Libellés des champs requis manquants, pour l'interface. */
-export function missingForSubmission(d: Record<RequiredField, string>) {
-  return required.filter(([key]) => !d[key].trim()).map(([, label]) => label)
-}
+export const missingForSubmission = (d: Record<RequiredField, string>, organisationRejected = false) => missingRequired(d, organisationRejected).map(([, label]) => label)
 /** Noms des champs requis manquants, pour les interfaces programmatiques. */
-export function missingFields(d: Record<RequiredField, string>): RequiredField[] {
-  return required.filter(([key]) => !d[key].trim()).map(([key]) => key)
-}
+export const missingFields = (d: Record<RequiredField, string>, organisationRejected = false): RequiredField[] => missingRequired(d, organisationRejected).map(([key]) => key)
 
 // --- Déclaration en étapes ---------------------------------------------------------
 

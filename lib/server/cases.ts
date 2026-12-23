@@ -5,7 +5,7 @@ import {
   type DossierRawInput, type DossierStatus, type EventKind, type LocationType, type TextField,
 } from '@/lib/dossiers'
 import { CaseServiceError, type Actor, type CaseErrorDetail } from './errors'
-import { findOrganisationByName, getOrganisation } from './organisations'
+import { findOrganisationByName, getOrganisation, hasRejectedOrganisation } from './organisations'
 
 export { CaseServiceError, type Actor, type CaseErrorCode, type CaseErrorDetail } from './errors'
 export { listOrganizations } from './organisations'
@@ -164,13 +164,20 @@ export function finalizeCase(actor: Actor, caseId: number): CaseRecord {
   return getCase(actor, row.id)
 }
 
-export function missingForCase(row: CaseRecord) { return missingFields(row) }
+/** Fields without which a case is neither submitted nor published. As for finalization, a rejected organisation counts as missing. */
+export function missingForCase(row: CaseRecord) { return missingFields(row, hasRejectedOrganisation(row)) }
+function requireComplete(row: CaseRecord, message: string) {
+  const missing = missingForCase(row)
+  if (!missing.length) return
+  const rejected = missing.includes('organisation') && row.organisation.trim() !== ''
+  throw new CaseServiceError('INCOMPLETE_CASE', rejected ? `${message} Son organisme a été rejeté par l’administration : choisissez-en un autre.` : message,
+    missing.map(field => ({ field, message: field === 'organisation' && rejected ? 'rejected' : 'required' })))
+}
 
 /** Sends a complete draft (or a corrected rejected case) to moderation. */
 export function submitCase(actor: Actor, caseId: number): CaseRecord {
   const row = ownedEditableCase(actor, caseId)
-  const missing = missingFields(row)
-  if (missing.length) throw new CaseServiceError('INCOMPLETE_CASE', 'Le dossier est incomplet.', missing.map(field => ({ field, message: 'required' })))
+  requireComplete(row, 'Le dossier est incomplet.')
   db.prepare("UPDATE dossiers SET status='submitted', moderation_note='' WHERE id=? AND status=?").run(row.id, row.status)
   return getCase(actor, row.id)
 }
@@ -183,7 +190,7 @@ export function moderateCase(actor: Actor, caseId: number, decision: string, not
   if (!target) throw new CaseServiceError('INVALID_TRANSITION', 'Décision impossible dans le statut actuel.')
   const reason = note.trim().slice(0, 2000)
   if (target === 'rejected' && !reason) throw new CaseServiceError('VALIDATION_ERROR', 'Indiquez le motif du refus : il sera transmis au contributeur.', [{ field: 'note', message: 'required' }])
-  if (target === 'published' && missingFields(row).length) throw new CaseServiceError('INCOMPLETE_CASE', 'Ce dossier est incomplet et ne peut pas être publié.')
+  if (target === 'published') requireComplete(row, 'Ce dossier est incomplet et ne peut pas être publié.')
   db.prepare("UPDATE dossiers SET status=?, moderation_note=?, published_at=CASE WHEN ?='published' THEN date('now') ELSE NULL END WHERE id=? AND status=?").run(target, reason, target, row.id, row.status)
   return getCase(actor, row.id)
 }
