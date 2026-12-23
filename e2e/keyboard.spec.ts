@@ -33,17 +33,17 @@ for (const route of routes) {
 
 test('map: dossiers can be explored without a mouse, and focus returns after closing the preview', async ({ page }) => {
   await page.goto('/map')
-  const item = page.locator('.map-list button').first()
+  const item = page.getByRole('complementary').getByRole('button').first()
   const title = (await item.locator('strong').textContent())!
   await item.focus()
   await page.keyboard.press('Enter')
 
-  const preview = page.locator('.map-preview')
-  await expect(preview).toContainText(title)
-  await page.getByRole('button', { name: 'Fermer l’aperçu' }).focus()
+  const close = page.getByRole('button', { name: 'Fermer l’aperçu' })
+  await expect(close.locator('..')).toContainText(title)
+  await close.focus()
   await page.keyboard.press('Enter')
 
-  await expect(preview).toHaveCount(0)
+  await expect(close).toHaveCount(0)
   await expect(item).toBeFocused()
 })
 
@@ -54,7 +54,7 @@ test('map: the interactive map region has an accessible name', async ({ page }) 
 
 test('data: the chart has a keyboard-reachable textual alternative', async ({ page }) => {
   await page.goto('/data')
-  const months = page.locator('.month-links a')
+  const months = page.getByRole('link', { name: /^[^:]+ : \d+ ↗$/ })
   expect(await months.count()).toBeGreaterThan(0)
   await expect(months.first()).toHaveText(/\d+ ↗$/)
 })

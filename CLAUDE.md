@@ -4,10 +4,21 @@ FuckLog est un observatoire citoyen de dossiers (données de démonstration fict
 
 L'accessibilité est une exigence fondamentale du produit, pas une fonctionnalité secondaire.
 
+## Architecture : MVP actuel et cible
+
+Le code actuel est un **MVP intermédiaire** : SQLite local (`node:sqlite`), authentification maison, preuves stockées en base. La cible, **validée dans FL-8**, est :
+
+- PostgreSQL et Drizzle ORM, avec des migrations versionnées ;
+- Better Auth, auto-hébergé ;
+- stockage privé des preuves derrière une interface commune, avec des adaptateurs local et S3 interchangeables ;
+- hébergement portable, fournisseur à décider.
+
+Ne pas rouvrir ces choix, ne pas présenter le MVP comme l'architecture définitive, et ne commencer la migration que dans un ticket dédié. Détails : `docs/technical-decisions.md`.
+
 ## Après chaque nouveau clone
 
 ```sh
-git config core.hooksPath .githooks   # active le hook pre-push versionné
+git config core.hooksPath .githooks   # active les hooks versionnés (pre-push, commit-msg)
 pnpm install --frozen-lockfile
 ```
 
@@ -38,7 +49,7 @@ Avant de considérer une tâche comme terminée, ces cinq vérifications doivent
 - Alias d'import `@/`.
 - Ne jamais modifier les textes éditoriaux ni le design sans demande explicite.
 - Dépendances : n'ajouter, retirer ou mettre à jour une dépendance qu'avec une justification écrite dans le commit et dans `docs/technical-decisions.md`. Préférer les plages semver existantes aux `overrides`.
-- Aucun secret dans le dépôt (`.env*` est ignoré). Gitleaks tourne en CI.
+- Aucun secret dans le dépôt (`.env*` est ignoré). Gitleaks tourne en CI, avec une limite sur les PR de plus de 30 commits (voir « CI »).
 
 ## Tests et TDD
 
@@ -74,10 +85,11 @@ Contrôles :
 ## Workflow Git
 
 - Ne jamais travailler directement sur `main`.
-- Une branche par ticket Linear : `<type>/<TICKET>-<description-courte>` (exemple : `chore/TIM-160-project-infrastructure`). Types : `feat`, `fix`, `chore`, `refactor`, `test`, `docs`, `ci`.
-- Commits atomiques au format Conventional Commits (`type(scope): résumé` en anglais, à l'impératif). Le pied de commit référence le ticket : `Refs: TIM-160`.
+- Une branche par ticket Linear : `<type>/<TICKET>-<description-courte>` (exemple : `feat/FL-14-declaration-stepper`). Types : `feat`, `fix`, `chore`, `refactor`, `test`, `docs`, `ci`.
+- Commits atomiques au format Conventional Commits (`type(scope): résumé` en anglais, à l'impératif). Le pied de commit référence le ticket : `Refs: FL-14`.
 - Chaque commit laisse le projet dans un état où lint, typecheck et tests passent.
 - **Aucun push, aucune création de PR, aucun merge, aucun déploiement sans validation explicite du propriétaire.** Aucune fusion automatique (y compris pour Dependabot).
+- Aucune signature automatique d'un assistant IA (`Co-Authored-By: Claude …`, `Generated with Claude Code`, lien de session) dans les commits, les messages de squash et les PR. `.claude/settings.json` les désactive et le hook `.githooks/commit-msg` les refuse en local. Les co-auteurs humains et les mentions techniques d'un outil restent permis.
 - Ne jamais réécrire un historique déjà poussé.
 - Les PR sont fusionnées en **squash** (seul mode autorisé sur le dépôt) ; la branche est supprimée automatiquement après fusion.
 
@@ -97,15 +109,17 @@ Conséquences pour Claude :
 - Ne jamais présenter ces garde-fous comme une protection.
 - Ne jamais utiliser `--no-verify` ni désactiver le hook.
 - Si le job Security signale un push direct, le signaler immédiatement au propriétaire.
-- Une vraie protection serveur exige GitHub Pro ou un dépôt public (voir `docs/technical-decisions.md`, TIM-161).
+- Une vraie protection serveur exige GitHub Pro ou un dépôt public (voir `docs/technical-decisions.md`, section FL-2).
 
 ## CI
 
 `.github/workflows/ci.yml` : six jobs indépendants (Lint, Typecheck, Unit & Integration, E2E, Build, Security). Les actions sont épinglées par SHA de commit, avec la version en commentaire, et les permissions sont minimales. Aucun `continue-on-error`, aucun `|| true` ni aucun autre masquage d'erreur. Pour mettre à jour une action, vérifier le SHA contre le tag officiel (`git ls-remote https://github.com/<owner>/<repo> refs/tags/<tag>`).
 
+**Limite de Gitleaks sur les PR** : l'action n'analyse que les 30 premiers commits d'une PR. Au-delà, lancer Gitleaks en local sur toute la plage avant de demander la fusion : `gitleaks detect --redact --log-opts="origin/main..HEAD"`. Un job Security vert ne suffit pas à conclure.
+
 ## Linear
 
-- Chaque tâche correspond à un ticket Linear du projet FuckLog (identifiants `TIM-xxx`).
+- Chaque tâche correspond à un ticket Linear du projet FuckLog (identifiants `FL-xxx`). Les identifiants `TIM-xxx` sont les anciens : ils restent dans les branches et les commits existants, mais ne servent plus pour les nouveaux. Correspondances confirmées : `TIM-160` → `FL-1`, `TIM-161` → `FL-2`, `TIM-173` → `FL-14`. Ne jamais déduire une autre correspondance : la demander au propriétaire.
 - L'identifiant figure dans le nom de branche, dans le pied de chaque commit et dans le titre ou la description de la PR.
 - En fin de ticket, produire un rapport : modifications, résultats des vérifications, problèmes d'accessibilité, risques résiduels, liste des commits.
 - Le connecteur Linear (MCP) est configuré séparément. Son absence ne bloque pas le travail : l'identifiant du ticket est alors fourni par le propriétaire.

@@ -29,3 +29,6 @@ next-env.d.ts
 /playwright-report/
 /test-results/
 /coverage/
+
+# Local-only database and uploaded test files
+/.local-data/

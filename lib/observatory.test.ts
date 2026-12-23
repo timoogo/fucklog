@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { Dossier } from '@/lib/demo-data'
-import { filterDossiers, filterUrl, groupBy, monthRange, parseBbox, parseFilters, publicCoordinates, publicDossier, type Filters } from '@/lib/observatory'
+import { filterDossiers, filterUrl, groupBy, groupByEach, monthRange, parseBbox, parseFilters, publicCoordinates, publicDossier, type Filters } from '@/lib/observatory'
 
 function dossier(overrides: Partial<Dossier> = {}, geography: Partial<Dossier['geography']> = {}): Dossier {
   return {
     slug: 'exemple', organisation: 'NovaTélécom', initials: 'NT', organisationSlug: 'novatelecom', category: 'Télécommunications',
     title: 'Un remboursement promis', excerpt: 'Trois relances sans réponse.', publicationDate: '2026-11-12',
     incidentDate: null, firstResponseDate: null, resolutionDate: null, evidence: 'unavailable', statusHistory: [],
-    status: 'Sans réponse', supports: 0, fucks: 0, narrative: [], date: '12 novembre 2026', location: 'Lyon, France',
+    status: 'Sans réponse', supports: 0, fucks: 0, narrative: [], date: '12 novembre 2026', location: 'Lyon, France', keywords: [], consequences: [], evidenceCount: 0, publicEvidence: [], onlineService: null,
     ...overrides,
     geography: { country: 'France', region: 'Auvergne-Rhône-Alpes', city: 'Lyon', postalCode: '69001', latitude: 45.764, longitude: 4.836, precision: 'city', type: 'physical', ...geography },
   }
@@ -72,8 +72,8 @@ describe('publicDossier', () => {
 })
 
 describe('filterDossiers', () => {
-  const lyon = dossier({ slug: 'lyon', title: 'Remboursement ÉCHOUÉ', publicationDate: '2026-11-12', supports: 3 })
-  const online = dossier({ slug: 'online', organisation: 'Banque', publicationDate: '2026-09-01', fucks: 2 }, { type: 'online', city: null, region: null, latitude: null, longitude: null, precision: 'unknown' })
+  const lyon = dossier({ slug: 'lyon', title: 'Remboursement ÉCHOUÉ', publicationDate: '2026-11-12', supports: 3, keywords: ['guichet', 'résiliation'], consequences: ['Perte financière'] })
+  const online = dossier({ slug: 'online', organisation: 'Banque', publicationDate: '2026-09-01', fucks: 2, keywords: ['appli'], consequences: ['Perte de temps', 'Perte financière'], onlineService: { name: 'Appli Banque' } }, { type: 'online', city: null, region: null, latitude: null, longitude: null, precision: 'unknown' })
   const items = [lyon, online]
   const slugs = (f: Partial<Filters>, ignoreBounds?: boolean) => filterDossiers(items, { ...noFilters, ...f }, ignoreBounds).map(d => d.slug)
 
@@ -84,6 +84,24 @@ describe('filterDossiers', () => {
   it('searches title, organisation and excerpt case-insensitively', () => {
     expect(slugs({ q: 'échoué' })).toEqual(['lyon'])
     expect(slugs({ q: 'banque' })).toEqual(['online'])
+  })
+
+  it('searches keywords too', () => {
+    expect(slugs({ q: 'guichet' })).toEqual(['lyon'])
+  })
+
+  it('filters by keyword, ignoring case and accents', () => {
+    expect(slugs({ motcle: 'Resiliation' })).toEqual(['lyon'])
+    expect(slugs({ motcle: 'inconnu' })).toEqual([])
+  })
+
+  it('filters by consequence', () => {
+    expect(slugs({ consequence: 'Perte financière' })).toEqual(['lyon', 'online'])
+    expect(slugs({ consequence: 'Perte de temps' })).toEqual(['online'])
+  })
+
+  it('matches the online service in places', () => {
+    expect(slugs({ lieu: 'appli banque' })).toEqual(['online'])
   })
 
   it('applies inclusive publication date bounds', () => {
@@ -125,5 +143,12 @@ describe('groupBy', () => {
   it('counts by key, most frequent first, then alphabetically in French', () => {
     const items = [dossier({ status: 'Résolu' }), dossier({ status: 'Ouvert' }), dossier({ status: 'Éteint' }), dossier({ status: 'Ouvert' })]
     expect(groupBy(items, d => d.status)).toEqual([{ name: 'Ouvert', count: 2 }, { name: 'Éteint', count: 1 }, { name: 'Résolu', count: 1 }])
+  })
+})
+
+describe('groupByEach', () => {
+  it('counts every value of a list once per dossier, ignoring duplicates in a dossier', () => {
+    const items = [dossier({ keywords: ['retard', 'Retard', 'guichet'] }), dossier({ keywords: ['retard'] }), dossier({ keywords: [] })]
+    expect(groupByEach(items, d => d.keywords)).toEqual([{ name: 'retard', count: 2 }, { name: 'guichet', count: 1 }])
   })
 })

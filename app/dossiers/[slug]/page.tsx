@@ -1,21 +1,27 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowLeft, ArrowUpRight, Heart, MessageSquareWarning } from 'lucide-react'
-import { SiteFooter, SiteHeader } from '@/components/site-header'
-import { dossiers } from '@/lib/demo-data'
+import { SiteHeader } from '@/components/site-header'
+import { publicDossiers } from '@/lib/server/data'
 import { ShareDossier } from '@/components/share-dossier'
-import type { Metadata } from 'next'
+import { formatDate } from '@/lib/demo-data'
+import { DossierTags } from '@/components/dossier-tags'
+import { asideBox, asideLabel, demoNotice, detailSection, detailSectionTitle, detailText, detailTitle, detailWrap, sectionKicker, textLink } from '@/components/ui/styles'
+export const dynamic = 'force-dynamic'
 
-export async function generateMetadata({ params }: { params: Promise<{slug: string}> }): Promise<Metadata> {
+export default async function DossierPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
-  const dossier = dossiers.find(item => item.slug === slug)
-  if (!dossier) return { title: 'Dossier introuvable — FuckLog' }
-  const title = `${dossier.title} — Exemple fictif | FuckLog`
-  const description = `Dossier de démonstration fictif : ${dossier.excerpt}`
-  return { title, description, openGraph: { title, description } }
-}
-
-export default async function DossierPage({ params }: { params: Promise<{slug: string}> }) {
- const {slug} = await params; const d = dossiers.find(item => item.slug === slug); if (!d) notFound()
- return <div id="top"><SiteHeader/><main className="detail-wrap"><Link className="back-link" href="/dossiers"><ArrowLeft size={16}/> RETOUR AUX DOSSIERS</Link><div className="detail-grid"><article><div className="section-kicker"><span/> DOSSIER FICTIF · {d.category.toUpperCase()}</div><h1 className="detail-title">{d.title}<span>.</span></h1><p className="detail-lead">{d.excerpt}</p><div className="detail-meta"><span>Publié le {d.date}</span><span>À {d.location}</span><span>Par le collectif FuckLog</span></div><div className="demo-notice">Ce dossier est une démonstration fictive. Aucun des faits ou organismes présentés n’est réel.</div><section className="detail-section"><div className="section-kicker"><span/> LE TÉMOIGNAGE</div><h2>Ce qu’il s’est passé</h2>{d.narrative.map(p=><p key={p}>{p}</p>)}<p className="muted-note">Ce récit illustre un témoignage soumis, et non une information vérifiée indépendamment.</p></section><section className="detail-section"><div className="section-kicker"><span/> LES ÉLÉMENTS</div><h2>Documents & réponses</h2><p>Pour cet exemple fictif, aucun document ni réponse n’a été ajouté. On ne va pas en inventer.</p></section><section className="detail-section"><div className="section-kicker"><span/> SUIVI DU DOSSIER</div><h2>Chronologie</h2><div className="timeline"><span className="live-dot"/><div><strong>Publication du dossier fictif</strong><p>{d.date} · Exemple créé pour la démonstration.</p></div></div><p className="muted-note">Historique public : aucune modification dans cet exemple.</p></section></article><aside className="detail-aside"><div className="aside-box"><span className="aside-label">ORGANISATION CONCERNÉE</span><Link className="org-ident" href={`/organisations/${d.organisationSlug}`}><span className="org-logo">{d.initials}</span><span><strong>{d.organisation}</strong><small>Voir son observatoire <ArrowUpRight size={13}/></small></span></Link><div className="aside-divider"/><span className="aside-label">STATUT DU DOSSIER</span><div className="status"><i/> {d.status}</div></div><div className="aside-box"><span className="aside-label">MOBILISATION FICTIVE</span><p className="aside-count"><Heart size={17}/> {d.supports} soutiens</p><p className="aside-count"><MessageSquareWarning size={17}/> {d.fucks} expériences similaires</p><p className="muted-note">Les réactions et signalements ne sont pas encore activés. Ces chiffres sont fictifs.</p></div><ShareDossier title={d.title}/></aside></div></main><SiteFooter/></div>
+  const d = publicDossiers().find(x => x.slug === slug)
+  if (!d) notFound()
+  return <div><SiteHeader/><main className={detailWrap}><Link href="/dossiers">← RETOUR AUX DOSSIERS</Link><div className="grid grid-cols-[minmax(0,1fr)_330px] gap-[70px] tablet:grid-cols-[minmax(0,1fr)_280px] tablet:gap-[30px] mobile:grid-cols-[minmax(0,1fr)]"><article>
+    <div className={sectionKicker}>DOSSIER DE TEST · {d.category}</div>
+    <h1 className={detailTitle}>{d.title}<span className="text-primary">.</span></h1>
+    <p>Publié le {d.date} · {d.location}{d.incidentDate && <> · Incident du {formatDate(d.incidentDate)}</>}</p>
+    <DossierTags dossier={d}/>
+    <p className={demoNotice}>Environnement local : ce contenu doit être une donnée de test. Un témoignage ne constitue pas un fait vérifié.</p>
+    <section className={detailSection}><h2 className={detailSectionTitle}>Ce qu’il s’est passé</h2>{d.narrative.map((p, i) => <p key={i} className={detailText}>{p}</p>)}</section>
+    <section className={detailSection}><h2 className={detailSectionTitle}>Démarches et réponses</h2>{d.statusHistory.length === 0 ? <p className={detailText}>Aucune démarche datée n’a été renseignée.</p> : <ol>{d.statusHistory.map((step, i) => <li key={i} className="flex items-start gap-[15px]"><span className="mt-1.5 inline-block size-2 shrink-0 bg-primary" aria-hidden="true"/><p className={`my-[7px] ${detailText}`}>{step.date ? formatDate(step.date) : 'Date inconnue'} · {step.status}</p></li>)}</ol>}</section>
+    <section className={detailSection}><h2 className={detailSectionTitle}>Documents</h2>
+      {d.publicEvidence.length > 0 && <ul>{d.publicEvidence.map(e => <li key={e.id}><a className={textLink} href={e.kind === 'link' ? e.url : `/api/preuves/${e.id}?apercu=1`} target="_blank" rel={e.kind === 'link' ? 'noopener noreferrer nofollow' : 'noopener'}>{e.name} (nouvel onglet)</a></li>)}</ul>}
+      <p className={detailText}>{d.evidenceCount === 0 ? 'Aucune pièce justificative n’a été transmise.' : d.publicEvidence.length === 0 ? 'Des pièces justificatives ont été transmises à la modération. Elles restent privées.' : 'Seules les pièces que le contributeur a choisi de rendre publiques sont consultables ; les autres restent privées.'}</p></section>
+  </article><aside className="flex flex-col gap-[15px]"><div className={asideBox}><span className={asideLabel}>ORGANISATION CONCERNÉE</span><p><Link href={`/organisations/${d.organisationSlug}`}>{d.organisation}</Link></p><p>{d.status}</p></div><ShareDossier title={d.title} organisation={d.organisation}/></aside></div></main></div>
 }

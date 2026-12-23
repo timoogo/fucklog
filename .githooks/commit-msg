@@ -1,0 +1,21 @@
+#!/bin/sh
+# Refuses commit messages holding a signature added automatically by an AI assistant.
+# Only whole signature lines are matched, by the assistants' own addresses: human
+# co-authors (even called Claude) and technical mentions of a tool are accepted.
+# Client-side only, like pre-push. Install it with: git config core.hooksPath .githooks
+
+bots='noreply@(anthropic|openai)\.com|cursoragent@cursor\.com|(noreply|aider)@aider\.chat'
+bots="$bots"'|([0-9]+\+)?(copilot|gemini-cli|(claude|copilot|devin-ai-integration|gemini-code-assist)\[bot\])@users\.noreply\.github\.com'
+trailer="^[[:space:]]*co-authored-by:.*<($bots)>[[:space:]]*\$"
+generated='^[^[:alnum:]]*generated with \[?claude code(\]\([^)]*\))?[[:space:]]*$'
+session='^[[:space:]]*claude-session:'
+
+# Everything below the scissors line is the diff shown by `git commit --verbose`.
+found="$(sed '/^# -* >8 -*$/,$d' "$1" | LC_ALL=C grep -aiE -e "$trailer" -e "$generated" -e "$session")"
+[ -z "$found" ] && exit 0
+
+{
+  echo "commit-msg: remove this automatic AI signature, then commit again:"
+  echo "$found"
+} >&2
+exit 1
