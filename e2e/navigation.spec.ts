@@ -37,6 +37,6 @@ test('filters are kept in the URL across views', async ({ page }) => {
 test('a dossier opens from the list', async ({ page }) => {
   await page.goto('/dossiers')
   await page.getByRole('link', { name: /Un remboursement promis, puis le grand silence/ }).first().click()
-  await expect(page).toHaveURL('/dossiers/remboursement-fantome')
+  await expect(page).toHaveURL('/dossiers/1-un-remboursement-promis-puis-le-grand-silence')
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Un remboursement promis, puis le grand silence')
 })
