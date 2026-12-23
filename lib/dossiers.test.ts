@@ -78,7 +78,7 @@ describe('missingForSubmission', () => {
 })
 
 describe('editing and moderation rules', () => {
-  it('lets the owner edit drafts and rejected dossiers only', () => {
+  it('lets the owner edit drafts, private and rejected dossiers only', () => {
     expect(['draft', 'private', 'submitted', 'published', 'rejected'].filter(ownerCanEdit)).toEqual(['draft', 'private', 'rejected'])
   })
   it('lets an administrator edit dossiers under review or published only', () => {

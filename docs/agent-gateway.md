@@ -244,11 +244,11 @@ The server listens on `127.0.0.1`. An agent running on the same machine (Claude 
 
 - Switches are enforced by the server on every request; the environment can force any service off.
 - Keys: hashed, shown once, revocable, expiring, bound to an active account, granular permissions; the owner's rights are the upper bound (own cases only, no moderation).
-- Business rules are those of the case service: drafts by default, editing only in draft or rejected status, submission only when complete, publication only by a moderator in the web UI.
+- Business rules are those of the case service: drafts by default, editing only in draft, private or rejected status (a private case is a finalized declaration that was not submitted: a key with write permission can change it), submission only when complete, publication only by a moderator in the web UI.
 - Evidence: checked by binary signature, size-limited, private by default (only the owner can make an item publishable, in the web UI); the API never returns file contents.
 - Limits: per-key rate limit, request and file size limits, idempotency.
 - Request log (`api_request_log`): key id, channel, operation name, HTTP status, error code, duration and time. Never bodies, keys, file contents or case data; unknown paths are logged as `unknown_endpoint`. Purged after the retention period.
-- Origin check against the Host header (DNS rebinding).
+- Origin check against the Host header: pages of other sites cannot call the API from a browser. It does not protect against DNS rebinding, where both headers hold the attacker's name; there, only the API key protects the data. A list of allowed hosts would close this gap and is not in place.
 
 Known limits: no rate limit on failed authentications by IP, request log not tamper-proof, SQLite on one machine, no encryption at rest.
 

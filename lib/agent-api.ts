@@ -116,7 +116,7 @@ export const operations: Operation[] = [
   { name: 'get_case', title: 'Get a case', method: 'GET', path: '/cases/{caseId}', permission: 'cases:read', input: withIds({ caseId }), idempotent: false, readOnly: true, destructive: false,
     description: 'Get one of the key owner\'s cases with its timeline and the fields still missing for submission.' },
   { name: 'update_case', title: 'Update a case', method: 'PATCH', path: '/cases/{caseId}', permission: 'cases:write', input: withIds({ caseId }, casePatchSchema), idempotent: false, readOnly: false, destructive: false,
-    description: 'Update fields of a draft or rejected case. Only the given fields change. Submitted and published cases cannot be changed.' },
+    description: 'Update fields of a draft, private or rejected case. Only the given fields change. Submitted and published cases cannot be changed.' },
   { name: 'submit_case', title: 'Submit a case to moderation', method: 'POST', path: '/cases/{caseId}/submit', permission: 'cases:submit', input: withIds({ caseId }), idempotent: false, readOnly: false, destructive: false,
     description: 'Send a complete case to human moderation. Only do this when the user explicitly asks. Fails with INCOMPLETE_CASE and the missing fields otherwise. Publication is always decided by a moderator.' },
   { name: 'list_evidence', title: 'List evidence', method: 'GET', path: '/cases/{caseId}/evidence', permission: 'evidence:read', input: withIds({ caseId }), idempotent: false, readOnly: true, destructive: false,
@@ -124,13 +124,13 @@ export const operations: Operation[] = [
   { name: 'add_evidence', title: 'Add evidence', method: 'POST', path: '/cases/{caseId}/evidence', permission: 'evidence:write', input: withIds({ caseId }, evidenceInputSchema), idempotent: true, readOnly: false, destructive: false,
     description: 'Attach a file the user explicitly provided (PNG, JPEG, WebP, PDF, plain text or .docx), sent as base64. The server checks that the content matches the type. Evidence is private: never published.' },
   { name: 'remove_evidence', title: 'Remove evidence', method: 'DELETE', path: '/cases/{caseId}/evidence/{evidenceId}', permission: 'evidence:write', input: withIds({ caseId, evidenceId: { type: 'integer', minimum: 1 } }), idempotent: false, readOnly: false, destructive: true,
-    description: 'Remove an evidence file from a draft or rejected case.' },
+    description: 'Remove an evidence file from a draft, private or rejected case.' },
   { name: 'list_events', title: 'List timeline events', method: 'GET', path: '/cases/{caseId}/events', permission: 'cases:read', input: withIds({ caseId }), idempotent: false, readOnly: true, destructive: false,
     description: 'List the timeline of a case in chronological order.' },
   { name: 'add_event', title: 'Add a timeline event', method: 'POST', path: '/cases/{caseId}/events', permission: 'cases:write', input: withIds({ caseId }, eventInputSchema), idempotent: true, readOnly: false, destructive: false,
-    description: 'Add a dated event to the timeline of a draft or rejected case: a fact, a complaint by the user, a response from the organization or a resolution. Never invent organization responses.' },
+    description: 'Add a dated event to the timeline of a draft, private or rejected case: a fact, a complaint by the user, a response from the organization or a resolution. Never invent organization responses.' },
   { name: 'remove_event', title: 'Remove a timeline event', method: 'DELETE', path: '/cases/{caseId}/events/{eventId}', permission: 'cases:write', input: withIds({ caseId, eventId: { type: 'integer', minimum: 1 } }), idempotent: false, readOnly: false, destructive: true,
-    description: 'Remove an event from the timeline of a draft or rejected case.' },
+    description: 'Remove an event from the timeline of a draft, private or rejected case.' },
 ]
 export const operationByName = (name: string) => operations.find(op => op.name === name)
 

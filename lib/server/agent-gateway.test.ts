@@ -347,6 +347,13 @@ describe('one case shared between an agent and the web declaration', () => {
     expect((await callTool('get_case', { caseId: id })).body.result.structuredContent.data.case).toMatchObject(expected)
   })
 
+  it('lets an agent change a private case, finalized on the site but not submitted', async () => {
+    const id: number = (await rest('POST', '/cases', { body: { title: 'Titre' } })).body.data.case.id
+    db.prepare("UPDATE dossiers SET status='private' WHERE id=?").run(id)
+    expect((await rest('PATCH', `/cases/${id}`, { body: { title: 'Par REST' } })).body.data.case).toMatchObject({ status: 'private', title: 'Par REST' })
+    expect((await callTool('update_case', { caseId: id, title: 'Par MCP' })).body.result.structuredContent.data.case).toMatchObject({ status: 'private', title: 'Par MCP' })
+  })
+
   it('reports a rejected organisation as missing, and refuses the submission, on both channels', async () => {
     const { id: organisationId } = proposeOrganisation(owner, { name: 'Organisme rejeté par la suite' }).organisation
     const body = { title: 'Titre', description: 'Récit.', organization: 'Organisme rejeté par la suite', category: 'Transport', incidentDate: '2026-12-11' }

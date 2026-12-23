@@ -150,7 +150,10 @@ export function requestOrigin(request: Request) {
   const url = new URL(request.url)
   return `${url.protocol}//${request.headers.get('host') ?? url.host}`
 }
-/** Browsers send Origin on cross-site requests: only the page's own host may call the API from a browser (DNS rebinding protection). */
+/**
+ * Browsers send Origin on cross-site requests: a page of another site cannot call the API from a browser.
+ * This does not protect against DNS rebinding, where Origin and Host are both the attacker's name: the API key does, as no page holds it.
+ */
 function sameOrigin(request: Request) {
   const origin = request.headers.get('origin')
   if (!origin) return true
